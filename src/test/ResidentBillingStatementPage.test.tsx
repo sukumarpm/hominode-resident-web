@@ -43,6 +43,7 @@ function statement(period: string, includeBill = true): ResidentBillingStatement
     ? [
         {
           billId: 'bill-1',
+          sourceVersion: 'billing_v2',
           billingPeriod: period,
           amountMinor: 123456,
           paidAllocationMinor: 23456,

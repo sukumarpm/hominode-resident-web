@@ -298,7 +298,9 @@ function StatementBill({
         <h3>Settlements</h3>
         {bill.settlements.length === 0 ? (
           <p className="resident-statement-settlement-empty">
-            No payments applied to this bill yet.
+            {bill.sourceVersion === 'legacy_v1' && bill.status === 'paid'
+              ? 'Legacy receipt details are available in Bills & Payments.'
+              : 'No payments applied to this bill yet.'}
           </p>
         ) : (
           <div>
@@ -306,6 +308,7 @@ function StatementBill({
               <Settlement
                 key={settlement.transactionId}
                 settlement={settlement}
+                sourceVersion={bill.sourceVersion}
                 onViewReceipt={onViewReceipt}
                 receiptLoading={receiptLoading}
                 isLoading={loadingTransactionId === settlement.transactionId}
@@ -320,11 +323,13 @@ function StatementBill({
 
 function Settlement({
   settlement,
+  sourceVersion,
   onViewReceipt,
   receiptLoading,
   isLoading,
 }: {
   settlement: ResidentStatementSettlement;
+  sourceVersion: ResidentBillingStatementBill['sourceVersion'];
   onViewReceipt: (transactionId: string) => void;
   receiptLoading: boolean;
   isLoading: boolean;
@@ -342,20 +347,27 @@ function Settlement({
           <dd>{settlement.reference}</dd>
         </div>
       )}
-      <div>
-        <dt>Official receipt</dt>
-        <dd>
-          <button
-            type="button"
-            className="resident-statement-receipt-link"
-            disabled={receiptLoading}
-            aria-label={`View receipt for payment ${settlement.reference || formatDate(new Date(settlement.receivedAt))}`}
-            onClick={() => onViewReceipt(settlement.transactionId)}
-          >
-            {isLoading ? 'Loading…' : 'View Receipt'}
-          </button>
-        </dd>
-      </div>
+      {sourceVersion === 'billing_v2' ? (
+        <div>
+          <dt>Official receipt</dt>
+          <dd>
+            <button
+              type="button"
+              className="resident-statement-receipt-link"
+              disabled={receiptLoading}
+              aria-label={`View receipt for payment ${settlement.reference || formatDate(new Date(settlement.receivedAt))}`}
+              onClick={() => onViewReceipt(settlement.transactionId)}
+            >
+              {isLoading ? 'Loading…' : 'View Receipt'}
+            </button>
+          </dd>
+        </div>
+      ) : (
+        <div>
+          <dt>Receipt</dt>
+          <dd>Available in Bills &amp; Payments</dd>
+        </div>
+      )}
     </dl>
   );
 }
@@ -542,6 +554,10 @@ function methodLabel(method: ResidentStatementSettlement['method']) {
       return 'Bank Transfer';
     case 'cheque':
       return 'Cheque';
+    case 'manual':
+      return 'Manual';
+    case 'external':
+      return 'External';
   }
 }
 

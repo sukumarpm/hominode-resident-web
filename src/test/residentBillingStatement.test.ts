@@ -30,6 +30,7 @@ function validResponse() {
     bills: [
       {
         billId: 'bill-1',
+        sourceVersion: 'billing_v2',
         billingPeriod: '2026-08',
         amountMinor: 10000,
         paidAllocationMinor: 3000,
@@ -68,7 +69,7 @@ function setup(
   return { invokeCall, resolveAuthority, dependencies };
 }
 
-it('invokes the exact trusted callable with only billingPeriod', async () => {
+it('opts into the versioned legacy statement response for the trusted resident', async () => {
   const { invokeCall, dependencies } = setup();
 
   await getResidentBillingV2Statement(session, '2026-08', dependencies);
@@ -76,9 +77,10 @@ it('invokes the exact trusted callable with only billingPeriod', async () => {
   expect(invokeCall).toHaveBeenCalledOnce();
   expect(invokeCall).toHaveBeenCalledWith(RESIDENT_BILLING_STATEMENT_CALLABLE, {
     billingPeriod: '2026-08',
+    includeLegacy: true,
   });
-  expect(invokeCall.mock.calls[0][1]).toEqual({ billingPeriod: '2026-08' });
-  expect(Object.keys(invokeCall.mock.calls[0][1])).toEqual(['billingPeriod']);
+  expect(invokeCall.mock.calls[0][1]).toEqual({ billingPeriod: '2026-08', includeLegacy: true });
+  expect(Object.keys(invokeCall.mock.calls[0][1])).toEqual(['billingPeriod', 'includeLegacy']);
 });
 
 it('re-resolves current authority for every statement request', async () => {
@@ -160,6 +162,25 @@ it('fails closed on malformed schema and unsafe generatedAtMs', async () => {
   }
 });
 
+it('accepts the opt-in legacy bill marker and a paid legacy bill without receipt details', async () => {
+  const response = validResponse();
+  response.summary.paidAllocationMinor = 10000;
+  response.summary.creditAppliedMinor = 0;
+  response.summary.outstandingMinor = 0;
+  response.summary.statusCounts = { pending: 0, partially_paid: 0, paid: 1, overdue: 0 };
+  response.bills[0].sourceVersion = 'legacy_v1';
+  response.bills[0].paidAllocationMinor = 10000;
+  response.bills[0].creditAppliedMinor = 0;
+  response.bills[0].outstandingMinor = 0;
+  response.bills[0].status = 'paid';
+  response.bills[0].settlements = [];
+  const { dependencies } = setup(response);
+  const result = await getResidentBillingV2Statement(session, '2026-08', dependencies);
+  expect(result.bills[0].sourceVersion).toBe('legacy_v1');
+  expect(result.bills[0].paidAllocationMinor).toBe(10000);
+  expect(result.bills[0].settlements).toEqual([]);
+});
+
 it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, '10000'])(
   'rejects malformed summary monetary value %s',
   async (badValue) => {
@@ -189,7 +210,7 @@ it('rejects malformed settlements and unsupported settlement methods', async () 
   const badSettlement = validResponse();
   badSettlement.bills[0].settlements[0].receivedAt = -1;
   const unsupportedMethod = validResponse();
-  unsupportedMethod.bills[0].settlements[0].method = 'manual';
+  unsupportedMethod.bills[0].settlements[0].method = 'unsupported';
   for (const response of [badSettlement, unsupportedMethod]) {
     const { dependencies } = setup(response);
     await expect(getResidentBillingV2Statement(session, '2026-08', dependencies)).rejects.toThrow(

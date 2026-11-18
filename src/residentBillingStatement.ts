@@ -7,7 +7,8 @@ export const RESIDENT_BILLING_STATEMENT_ERROR =
   'Could not load the monthly statement. Please try again.';
 
 export type ResidentStatementStatus = 'pending' | 'partially_paid' | 'paid' | 'overdue';
-export type ResidentStatementMethod = 'upi' | 'cash' | 'bank_transfer' | 'cheque';
+export type ResidentStatementMethod = 'upi' | 'cash' | 'bank_transfer' | 'cheque' | 'manual' | 'external';
+export type ResidentStatementSource = 'billing_v2' | 'legacy_v1';
 
 export interface ResidentBillingStatement {
   success: true;
@@ -32,6 +33,7 @@ export interface ResidentBillingStatementSummary {
 
 export interface ResidentBillingStatementBill {
   billId: string;
+  sourceVersion: ResidentStatementSource;
   billingPeriod: string;
   amountMinor: number;
   paidAllocationMinor: number;
@@ -65,7 +67,8 @@ export interface ResidentBillingStatementDependencies {
 
 const PERIOD = /^\d{4}-(0[1-9]|1[0-2])$/;
 const STATUSES = ['pending', 'partially_paid', 'paid', 'overdue'] as const;
-const METHODS = ['upi', 'cash', 'bank_transfer', 'cheque'] as const;
+const METHODS = ['upi', 'cash', 'bank_transfer', 'cheque', 'manual', 'external'] as const;
+const STATEMENT_SOURCES = ['billing_v2', 'legacy_v1'] as const;
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 class InvalidStatementResponse extends Error {}
@@ -174,7 +177,10 @@ function parseBill(value: unknown, requestedPeriod: string): ResidentBillingStat
     'dueDateKey',
     'chargeLines',
     'settlements',
-  ]);
+  ], ['sourceVersion']);
+  const sourceVersion = value.sourceVersion ?? 'billing_v2';
+  if (typeof sourceVersion !== 'string' || !STATEMENT_SOURCES.includes(sourceVersion as ResidentStatementSource))
+    throw new InvalidStatementResponse();
   const billingPeriod = periodString(value.billingPeriod);
   if (billingPeriod !== requestedPeriod) throw new InvalidStatementResponse();
   if (
@@ -202,12 +208,16 @@ function parseBill(value: unknown, requestedPeriod: string): ResidentBillingStat
     new Set(settlements.map((settlement) => settlement.transactionId)).size !==
       settlements.length ||
     safeSum(chargeLines.map((line) => line.amountMinor)) !== amountMinor ||
-    safeSum(settlements.map((settlement) => settlement.netAppliedMinor)) !== paidAllocationMinor
+    (sourceVersion === 'billing_v2' &&
+      safeSum(settlements.map((settlement) => settlement.netAppliedMinor)) !== paidAllocationMinor) ||
+    (sourceVersion === 'legacy_v1' &&
+      safeSum(settlements.map((settlement) => settlement.netAppliedMinor)) > paidAllocationMinor)
   ) {
     throw new InvalidStatementResponse();
   }
   return {
     billId: nonEmptyString(value.billId),
+    sourceVersion: sourceVersion as ResidentStatementSource,
     billingPeriod,
     amountMinor,
     paidAllocationMinor,
@@ -332,7 +342,10 @@ export async function getResidentBillingV2Statement(
     throw new Error('Choose a valid billing month.');
 
   try {
-    const response = await invokeCall(RESIDENT_BILLING_STATEMENT_CALLABLE, { billingPeriod });
+    const response = await invokeCall(RESIDENT_BILLING_STATEMENT_CALLABLE, {
+      billingPeriod,
+      includeLegacy: true,
+    });
     return parseStatement(response, authority, billingPeriod);
   } catch {
     throw new Error(RESIDENT_BILLING_STATEMENT_ERROR);
