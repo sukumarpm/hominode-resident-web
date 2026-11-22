@@ -1,4 +1,5 @@
 import { communityDate } from './residentVisitor';
+import { billDisplayReference } from './billReference';
 import { ResidentApartmentInfo, ResidentProfileDetails } from './ResidentApartment';
 import { ApartmentGallery, ProfilePhoto } from './privateImages';
 import { serverTimestamp } from 'firebase/firestore';
@@ -1233,7 +1234,9 @@ function ScopedModule({
                     <h3>
                       {row.source === 'residentBillingV2Payment'
                         ? first(row.data, ['transactionId'], 'Payment')
-                        : titleOf(row.data)}
+                        : module === 'payments' && typeof row.data.billId === 'string' && row.data.billId.trim()
+                          ? billDisplayReference(row.data.billId.trim())
+                          : titleOf(row.data)}
                     </h3>
                     <p className={module === 'visitors' ? 'resident-visitor-summary' : undefined}>
                       {module === 'visitors'
@@ -1302,18 +1305,33 @@ function ScopedModule({
                       <th scope="row">
                         <strong>
                           {module === 'payments'
-                            ? first(
-                                row.data,
-                                ['transactionId', 'paymentReference', 'billId'],
-                                row.id,
-                              )
+                            ? (() => {
+                                const transactionReference = first(
+                                  row.data,
+                                  ['transactionId', 'paymentReference'],
+                                );
+                                const canonicalBillId =
+                                  typeof row.data.billId === 'string'
+                                    ? row.data.billId.trim()
+                                    : '';
+                                return transactionReference ||
+                                  (canonicalBillId
+                                    ? billDisplayReference(canonicalBillId)
+                                    : row.id);
+                              })()
                             : titleOf(row.data)}
                         </strong>
                         <small>
                           {module === 'payments'
                             ? row.source === 'residentBillingV2Payment'
-                              ? first(row.data, ['billId'])
-                              : first(row.data, ['billId'], row.id)
+                              ? typeof row.data.billId === 'string' &&
+                                row.data.billId.trim()
+                                ? billDisplayReference(row.data.billId.trim())
+                                : ''
+                              : typeof row.data.billId === 'string' &&
+                                  row.data.billId.trim()
+                                ? billDisplayReference(row.data.billId.trim())
+                                : ''
                             : first(row.data, ['phoneNumber', 'email', 'flatLabel'], row.id)}
                         </small>
                       </th>

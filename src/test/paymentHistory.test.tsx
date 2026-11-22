@@ -12,6 +12,7 @@ import { type Data, type Row, type Session } from '../models';
 import { ModulePage } from '../pages';
 import { AuthContext, type AuthState } from '../session';
 import { makeSession } from './fixtures';
+import { billDisplayReference } from '../billReference';
 
 const mocks = vi.hoisted(() => ({
   listeners: [] as {
@@ -229,6 +230,24 @@ it('renders legacy-only resident history unchanged', () => {
   fireEvent.click(screen.getByRole('button', { name: /View details/ }));
   const dialog = within(screen.getByRole('dialog'));
   expect(dialog.getByRole('heading', { name: 'Payment details' })).toBeInTheDocument();
+});
+
+it('formats only an explicit legacy canonical billId and preserves transaction references', () => {
+  mountPayments();
+  const billId = `monthly_v2_${'a'.repeat(64)}`;
+  emit('payments', [{
+    id: 'legacy-1',
+    data: legacyPayment({
+      billId,
+      transactionId: 'TXN-LEGACY-1',
+      paymentReference: 'UPI-LEGACY-1',
+    }),
+  }]);
+  emit('paymentTransactions', []);
+
+  expect(screen.getByRole('heading', { name: billDisplayReference(billId) })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /View details/ }));
+  expect(within(screen.getByRole('dialog')).getByText('TXN-LEGACY-1')).toBeInTheDocument();
 });
 
 it('renders a V2 UPI payment of ₹1.00 and its actual reference in details', () => {
