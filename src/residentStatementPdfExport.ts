@@ -64,7 +64,7 @@ export function buildResidentStatementPrintHtml(statement: ResidentBillingStatem
       '</section>';
   }).join('');
 
-  const title = 'Hominode Monthly Statement - ' + period;
+  const title = (session.community.name || 'Community') + ' - Monthly Statement - ' + period;
   return [
     '<!doctype html><html lang="en"><head><meta charset="UTF-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
@@ -73,10 +73,10 @@ export function buildResidentStatementPrintHtml(statement: ResidentBillingStatem
     '@page{size:A4;margin:15mm 17mm}',
     'html,body{margin:0;padding:0;background:#fff;color:#233553;font:12px/1.55 Arial,Helvetica,sans-serif}',
     '.page{max-width:850px;margin:auto;padding:20px 24px}',
-    '.brand{display:flex;align-items:center;gap:13px;border-bottom:3px solid #173c66;padding-bottom:17px}',
-    '.brand img{width:54px;height:54px;object-fit:contain}',
-    '.brand-name{font-weight:800;font-size:21px;letter-spacing:1px;color:#173c66}',
-    '.sub{color:#677c96;font-size:11px}',
+    '.brand{border-bottom:3px solid #173c66;padding-bottom:17px}',
+    '.powered img{width:23px;height:23px;object-fit:contain}',
+    '.brand-name{font-weight:800;font-size:24px;letter-spacing:.2px;color:#173c66}',
+    '.sub{color:#677c96;font-size:11px}.powered{display:flex;align-items:center;gap:7px;justify-content:flex-end;margin-top:14px;color:#708199;font-size:10px}',
     'h1{font-size:23px;margin:22px 0 2px;color:#173c66}',
     'h2{font-size:15px;margin:0;color:#173c66}',
     'h3{font-size:12px;margin:16px 0 7px;color:#314968}',
@@ -98,9 +98,9 @@ export function buildResidentStatementPrintHtml(statement: ResidentBillingStatem
     '@media print{.page{padding:0}.actions{display:none}.bill{break-inside:auto}.settlement{break-inside:avoid-page}}',
     '</style></head><body><div class="page">',
     '<div class="actions"><button onclick="window.print()">Print / Save PDF</button></div>',
-    '<header class="brand"><img src="/images/hominode-report-logo.png" alt="Hominode logo">',
-    '<div><div class="brand-name">HOMINODE</div><div class="sub">Community billing statement</div></div></header>',
-    '<h1>Monthly Statement</h1><p class="sub">', period, '</p>',
+    '<header class="brand"><div class="brand-name">', communityName, '</div>',
+    '<div class="sub">Monthly Account Statement &middot; ', period, '</div></header>',
+    '<h1>Monthly Statement</h1>',
     '<section class="meta">',
     '<div><span class="sub">Community</span><strong>', communityName, '</strong></div>',
     '<div><span class="sub">Resident</span><strong>', residentName, '</strong></div>',
@@ -118,7 +118,8 @@ export function buildResidentStatementPrintHtml(statement: ResidentBillingStatem
     '</section>',
     billMarkup || '<p class="muted">No bills for the selected billing period.</p>',
     '<footer class="footer">Generated from verified Hominode billing records. Values are shown in INR. ',
-    'Available account credit is a current account balance, not a payment received during this period.</footer>',
+    'Available account credit is a current account balance, not a payment received during this period.',
+    '<div class="powered"><span>Powered by</span><img src="/images/hominode-report-logo.png" alt="Hominode"><strong>HOMINODE</strong></div></footer>',
     '</div></body></html>',
   ].join('');
 }
