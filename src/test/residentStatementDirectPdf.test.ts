@@ -16,7 +16,7 @@ function statement(): ResidentBillingStatement {
       statusCounts: { paid: 1, pending: 0, partially_paid: 0, overdue: 0 },
     },
     bills: [{
-      billId: 'bill-1', billingPeriod: '2026-10',
+      sourceVersion: 'billing_v2', billId: 'bill-1', billingPeriod: '2026-10',
       amountMinor: 190000, paidAllocationMinor: 190000, creditAppliedMinor: 0,
       outstandingMinor: 0, status: 'paid', dueDateKey: '2026-10-31',
       chargeLines: [{ lineId: 'maintenance', code: 'maintenance', label: 'Maintenance', amountMinor: 190000 }],
