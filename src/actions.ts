@@ -338,7 +338,7 @@ export function directUpiMemo(billId: string, bill: Data): string {
     : kind === 'electricity' ? 'Electric'
     : kind === 'water' ? 'Water' : 'Bill';
   let period: string | undefined;
-  if (typeof bill.billingPeriod === 'string' && /^20\\d{2}-(0[1-9]|1[0-2])$/.test(bill.billingPeriod)) {
+  if (typeof bill.billingPeriod === 'string' && /^20\d{2}-(0[1-9]|1[0-2])$/.test(bill.billingPeriod)) {
     const month = Number(bill.billingPeriod.slice(5, 7));
     period = months[month - 1] + bill.billingPeriod.slice(2, 4);
   } else if (bill.dueDate && typeof (bill.dueDate as { toDate?: unknown }).toDate === 'function') {
