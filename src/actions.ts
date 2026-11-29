@@ -330,6 +330,27 @@ async function submitV2Proof(
     paymentReference: payload.paymentReference,
   };
 }
+/** Keep transaction notes identical to the Resident Flutter app. Notes are informational, not proof of payment. */
+export function directUpiMemo(billId: string, bill: Data): string {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const kind = typeof bill.type === 'string' ? bill.type.toLowerCase().trim() : '';
+  const purpose = kind === 'maintenance' ? 'Maint'
+    : kind === 'electricity' ? 'Electric'
+    : kind === 'water' ? 'Water' : 'Bill';
+  let period: string | undefined;
+  if (typeof bill.billingPeriod === 'string' && /^20\\d{2}-(0[1-9]|1[0-2])$/.test(bill.billingPeriod)) {
+    const month = Number(bill.billingPeriod.slice(5, 7));
+    period = months[month - 1] + bill.billingPeriod.slice(2, 4);
+  } else if (bill.dueDate && typeof (bill.dueDate as { toDate?: unknown }).toDate === 'function') {
+    const date = (bill.dueDate as { toDate: () => Date }).toDate();
+    const utc = new Date(date.getTime());
+    period = 'Due' + months[utc.getUTCMonth()] + String(utc.getUTCFullYear() % 100).padStart(2, '0');
+  }
+  const suffix = billId.replace(/[^a-zA-Z0-9]/g, '');
+  const ref = suffix.length > 6 ? suffix.slice(-6) : suffix;
+  return ['HN', purpose, ...(period ? [period] : []), ref].join(' ');
+}
+
 async function prepareV2DirectUpiPayment(
   s: Session,
   billId: string,
@@ -375,6 +396,7 @@ async function prepareV2DirectUpiPayment(
     pn: payeeName,
     am: minorAmountText(amountMinor),
     cu: 'INR',
+    tn: directUpiMemo(billId, bill),
   });
   return {
     billId,
@@ -628,6 +650,7 @@ export async function prepareDirectUpiPayment(
     pn: payeeName,
     am: formattedAmount,
     cu: 'INR',
+    tn: directUpiMemo(billId, bill),
   });
   return {
     billId,
