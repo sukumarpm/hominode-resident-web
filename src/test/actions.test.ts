@@ -356,7 +356,7 @@ it('prepares a URI from the authoritative bill and enabled community UPI config'
   const uri = new URL(prepared.paymentUri);
   expect(prepared.amount).toBe(850.5);
   expect(prepared.paymentUri).toBe(
-    'upi://pay?pa=greenvalley%40okaxis&pn=Green+Valley&am=850.50&cu=INR',
+    'upi://pay?pa=greenvalley%40okaxis&pn=Green+Valley&am=850.50&cu=INR&tn=HN+Bill+bill1',
   );
   expect(uri.protocol).toBe('upi:');
   expect(uri.searchParams.get('pa')).toBe('greenvalley@okaxis');
