@@ -139,6 +139,8 @@ function receipt(transactionId: string): ResidentBillingV2Receipt {
     transactionId,
     communityName: 'Backend Community',
     communityAddress: 'Verified Address',
+    residentName: 'Test Resident',
+    unit: 'A-101',
     method: 'upi',
     paymentReference: 'UPI-RECEIPT-42',
     receivedAt: 1785542400000,
@@ -248,7 +250,7 @@ it('opens separate official receipts for each verified partial settlement', asyn
   expect(screen.getByText('Later bill revision adjustments')).toBeInTheDocument();
   expect(
     screen.getByText(
-      'This receipt records the original Admin-verified settlement. No pending or rejected proof is an official receipt.',
+      /System-generated digital receipt; no physical signature is required/,
     ),
   ).toBeInTheDocument();
   expect(loadReceipt).toHaveBeenCalledWith(expect.anything(), 'tx-2');
@@ -421,12 +423,15 @@ it('offers retry and successfully loads the selected statement again', async () 
   expect(loader).toHaveBeenCalledTimes(2);
 });
 
-it('has no PDF or CSV export controls', async () => {
+it('shows the PDF action only when the selected monthly statement is loaded', async () => {
   renderPage(async (_session, period) => statement(period));
   await screen.findByRole('heading', { name: 'Statement Summary' });
-
-  expect(screen.queryByRole('button', { name: /PDF|CSV/i })).not.toBeInTheDocument();
-  expect(screen.queryByRole('link', { name: /PDF|CSV/i })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Download Statement PDF' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /CSV/i })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+  expect(screen.queryByRole('button', { name: 'Download Statement PDF' })).not.toBeInTheDocument();
+  await screen.findByRole('heading', { name: 'Statement Summary' });
+  expect(screen.getByRole('button', { name: 'Download Statement PDF' })).toBeInTheDocument();
 });
 
 it('keeps Payments and adds a Monthly Statement route from Bills & Payments', async () => {

@@ -4827,3 +4827,10 @@ img.avatar {
   flex-wrap: wrap;
   margin-top: 12px;
 }
+
+/* Statement PDF export action */
+.resident-statement-header{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.resident-statement-export{flex:0 0 auto;min-height:42px;padding:10px 16px;border:1px solid #173c66;border-radius:10px;background:#173c66;color:#fff;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.resident-statement-export:hover{background:#265785}
+.resident-statement-export:focus-visible{outline:3px solid #83b5ee;outline-offset:2px}
+@media(max-width:760px){.resident-statement-header{align-items:stretch;flex-direction:column}.resident-statement-export{width:fit-content}}

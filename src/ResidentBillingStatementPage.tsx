@@ -9,6 +9,7 @@ import {
   type ResidentStatementSettlement,
 } from './residentBillingStatement';
 import { formatInrMinorUnits, type Session } from './models';
+import { downloadResidentStatementDirectPdf } from './residentStatementDirectPdf';
 import {
   getResidentBillingV2Receipt,
   RESIDENT_BILLING_V2_RECEIPT_ERROR,
@@ -40,6 +41,8 @@ export function ResidentBillingStatementPage({
   const [receipt, setReceipt] = useState<ResidentBillingV2Receipt | null>(null);
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptFailed, setReceiptFailed] = useState(false);
+  const [statementDownloadPending, setStatementDownloadPending] = useState(false);
+  const [statementDownloadError, setStatementDownloadError] = useState(false);
   const requestId = useRef(0);
   const receiptRequestId = useRef(0);
   const billingPeriod = monthKey(selectedMonth);
@@ -108,7 +111,22 @@ export function ResidentBillingStatementPage({
     };
   }, [session, billingPeriod, retry, loadStatement]);
 
+  async function downloadStatement() {
+    if (!session || !statement || loading || failed || statementDownloadPending ||
+        statement.billingPeriod !== billingPeriod) return;
+    setStatementDownloadPending(true);
+    setStatementDownloadError(false);
+    try {
+      await downloadResidentStatementDirectPdf(statement, session);
+    } catch {
+      setStatementDownloadError(true);
+    } finally {
+      setStatementDownloadPending(false);
+    }
+  }
+
   function changeMonth(offset: number) {
+    setStatementDownloadError(false);
     receiptRequestId.current += 1;
     setReceiptTransactionId(null);
     setReceipt(null);
@@ -131,7 +149,15 @@ export function ResidentBillingStatementPage({
           <h1>Monthly Statement</h1>
           <p>Billing and payment activity for your account.</p>
         </div>
+        {hasResidentSession && session && statement && !loading && !failed &&
+          statement.billingPeriod === billingPeriod && (
+            <button type="button" className="resident-statement-export"
+              disabled={statementDownloadPending}
+              onClick={() => void downloadStatement()}
+            >{statementDownloadPending ? 'Generating PDF…' : 'Download Statement PDF'}</button>
+          )}
       </header>
+      {statementDownloadError && <p role="alert">Statement download failed. Please try again.</p>}
 
       <section className="resident-statement-period" aria-label="Statement month selector">
         <button type="button" aria-label="Previous month" onClick={() => changeMonth(-1)}>
@@ -412,6 +438,8 @@ function ResidentV2ReceiptPanel({
             {receipt.communityAddress && <p>{receipt.communityAddress}</p>}
           </section>
           <dl className="resident-v2-receipt-details">
+            <ReceiptRow label="Resident" value={receipt.residentName || 'Resident'} />
+            <ReceiptRow label="Unit" value={receipt.unit || 'Not recorded'} />
             <ReceiptRow
               label="Amount received"
               value={formatInrMinorUnits(receipt.moneyReceivedMinor)}
@@ -477,8 +505,13 @@ function ResidentV2ReceiptPanel({
           >
             Print / Download PDF
           </button>
+          <div className="resident-v2-receipt-signature" aria-label="Optional physical signature and stamp">
+            <span>Community Admin signature / stamp (optional)</span>
+            <span>________________________________</span>
+          </div>
           <p className="resident-v2-receipt-footer">
-            This receipt records the original Admin-verified settlement. No pending or rejected
+            Verified Payment Receipt. System-generated digital receipt; no physical signature is
+            required. This records the original Admin-verified settlement. No pending or rejected
             proof is an official receipt.
           </p>
         </article>
