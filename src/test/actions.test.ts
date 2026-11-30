@@ -63,6 +63,7 @@ import {
   currentAuthority,
   residentNotificationDestination,
   prepareDirectUpiPayment,
+  directUpiMemo,
   submitProof,
   latestPaymentForBill,
 } from '../actions';
@@ -355,13 +356,26 @@ it('prepares a URI from the authoritative bill and enabled community UPI config'
   const uri = new URL(prepared.paymentUri);
   expect(prepared.amount).toBe(850.5);
   expect(prepared.paymentUri).toBe(
-    'upi://pay?pa=greenvalley%40okaxis&pn=Green+Valley&am=850.50&cu=INR',
+    'upi://pay?pa=greenvalley%40okaxis&pn=Green+Valley&am=850.50&cu=INR&tn=HN+Bill+bill1',
   );
   expect(uri.protocol).toBe('upi:');
   expect(uri.searchParams.get('pa')).toBe('greenvalley@okaxis');
   expect(uri.searchParams.get('pn')).toBe('Green Valley');
   expect(uri.searchParams.get('am')).toBe('850.50');
   expect(uri.searchParams.get('cu')).toBe('INR');
+  expect(uri.searchParams.get('tn')).toBe('HN Bill bill1');
+});
+
+it('matches Flutter HN memo formatting for maintenance, electricity, water and legacy due dates', () => {
+  expect(directUpiMemo('bill-a123456789', { type: 'maintenance', billingPeriod: '2026-10' }))
+    .toBe('HN Maint Oct26 456789');
+  expect(directUpiMemo('bill-a123456789', { type: 'electricity', billingPeriod: '2026-11' }))
+    .toBe('HN Electric Nov26 456789');
+  expect(directUpiMemo('bill-a123456789', { type: 'water', billingPeriod: '2026-12' }))
+    .toBe('HN Water Dec26 456789');
+  expect(directUpiMemo('bill-a123456789', { dueDate: { toDate: () => new Date('2026-11-30T00:00:00Z') } }))
+    .toBe('HN Bill DueNov26 456789');
+  expect(directUpiMemo('bill-1', { billingPeriod: 'bad-period' })).toBe('HN Bill bill1');
 });
 
 it.each(['pending', 'overdue'])(
@@ -541,6 +555,7 @@ it('prepares V2 Direct UPI for the exact outstanding minor-unit amount', async (
   expect(prepared.amountMinor).toBe(120000);
   expect(prepared.outstandingAmountMinor).toBe(120000);
   expect(new URL(prepared.paymentUri).searchParams.get('am')).toBe('1200.00');
+  expect(new URL(prepared.paymentUri).searchParams.get('tn')).toBe('HN Bill Aug26 bill1');
   m.bill = v2Bill({ status: 'partially_paid', outstandingAmountMinor: 123456 });
   const paisePrepared = await prepareDirectUpiPayment(makeSession(), 'bill-1');
   expect(new URL(paisePrepared.paymentUri).searchParams.get('am')).toBe('1234.56');
