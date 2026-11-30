@@ -11,6 +11,8 @@ export interface ResidentBillingV2Receipt {
   transactionId: string;
   communityName: string | null;
   communityAddress: string | null;
+  residentName: string | null;
+  unit: string | null;
   method: 'upi' | 'cash' | 'bank_transfer' | 'cheque';
   paymentReference: string | null;
   receivedAt: number;
@@ -40,10 +42,14 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function exactKeys(value: Record<string, unknown>, required: readonly string[]): void {
+function exactKeys(
+  value: Record<string, unknown>,
+  required: readonly string[],
+  optional: readonly string[] = [],
+): void {
   if (
     required.some((key) => !Object.prototype.hasOwnProperty.call(value, key)) ||
-    Object.keys(value).some((key) => !required.includes(key))
+    Object.keys(value).some((key) => !required.includes(key) && !optional.includes(key))
   ) {
     throw new InvalidReceiptResponse();
   }
@@ -85,29 +91,33 @@ function parseReceipt(
   expectedCommunityId: string,
 ): ResidentBillingV2Receipt {
   if (!record(value)) throw new InvalidReceiptResponse();
-  exactKeys(value, [
-    'success',
-    'schemaVersion',
-    'receiptId',
-    'transactionId',
-    'community',
-    'currency',
-    'method',
-    'paymentReference',
-    'receivedAt',
-    'moneyReceivedMinor',
-    'confirmedAmountMinor',
-    'claimedAmountMinor',
-    'amountMismatch',
-    'confirmation',
-    'allocations',
-    'allocatedAmountMinor',
-    'excessCreditMinor',
-    'reconciliation',
-    'accountingBasis',
-    'snapshot',
-    'laterAdjustments',
-  ]);
+  exactKeys(
+    value,
+    [
+      'success',
+      'schemaVersion',
+      'receiptId',
+      'transactionId',
+      'community',
+      'currency',
+      'method',
+      'paymentReference',
+      'receivedAt',
+      'moneyReceivedMinor',
+      'confirmedAmountMinor',
+      'claimedAmountMinor',
+      'amountMismatch',
+      'confirmation',
+      'allocations',
+      'allocatedAmountMinor',
+      'excessCreditMinor',
+      'reconciliation',
+      'accountingBasis',
+      'snapshot',
+      'laterAdjustments',
+    ],
+    ['resident'],
+  );
   if (
     value.success !== true ||
     value.schemaVersion !== 1 ||
@@ -126,6 +136,14 @@ function parseReceipt(
     throw new InvalidReceiptResponse();
   const communityName = nullableText(value.community.name);
   const communityAddress = nullableText(value.community.address);
+  let residentName: string | null = null;
+  let unit: string | null = null;
+  if (Object.prototype.hasOwnProperty.call(value, 'resident')) {
+    if (!record(value.resident)) throw new InvalidReceiptResponse();
+    exactKeys(value.resident, ['name', 'unit']);
+    residentName = nullableText(value.resident.name);
+    unit = nullableText(value.resident.unit);
+  }
 
   const receivedAt = timestampMs(value.receivedAt);
   const moneyReceivedMinor = safeInteger(value.moneyReceivedMinor, false);
@@ -203,6 +221,8 @@ function parseReceipt(
     transactionId,
     communityName,
     communityAddress,
+    residentName,
+    unit,
     method: value.method as ResidentBillingV2Receipt['method'],
     paymentReference: nullableText(value.paymentReference),
     receivedAt,

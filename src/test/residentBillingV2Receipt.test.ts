@@ -13,6 +13,7 @@ function response(transactionId = 'tx-partial') {
     receiptId: `HOMINODE-V2-${transactionId}`,
     transactionId,
     community: { communityId: 'community-1', name: 'Green Valley', address: 'Main Road' },
+    resident: { name: 'Test Resident', unit: 'A-101' },
     currency: 'INR',
     method: 'upi',
     paymentReference: 'UPI-REF-1',
@@ -57,6 +58,50 @@ describe('resident Billing V2 receipt contract', () => {
     expect(receipt.excessCreditMinor).toBe(250);
     expect(receipt.reversedAllocationMinor).toBe(100);
     expect(receipt.allocations[0]).not.toHaveProperty('billId');
+  });
+
+  it.each(['upi', 'cash', 'bank_transfer', 'cheque'])(
+    'accepts the existing %s response without resident identity',
+    async (method) => {
+      const { resident: _resident, ...payload } = response();
+      const receipt = await getResidentBillingV2Receipt(makeSession('resident'), 'tx-partial', {
+        resolveAuthority: async (session) => session,
+        invokeCall: async () => ({ ...payload, method }),
+      });
+      expect(receipt.residentName).toBeNull();
+      expect(receipt.unit).toBeNull();
+      expect(receipt.moneyReceivedMinor).toBe(1250);
+      expect(receipt.allocatedAmountMinor).toBe(1000);
+      expect(receipt.excessCreditMinor).toBe(250);
+    },
+  );
+
+  it.each([
+    { name: 'Test Resident', unit: 'A-101' },
+    { name: null, unit: null },
+  ])('preserves optional resident identity when supplied: %j', async (resident) => {
+    const receipt = await getResidentBillingV2Receipt(makeSession('resident'), 'tx-partial', {
+      resolveAuthority: async (session) => session,
+      invokeCall: async () => ({ ...response(), resident }),
+    });
+    expect(receipt.residentName).toBe(resident.name);
+    expect(receipt.unit).toBe(resident.unit);
+  });
+
+  it.each([
+    null,
+    [],
+    'Resident',
+    {},
+    { name: 42, unit: 'A-101' },
+    { name: 'Resident', unit: 'A-101', unexpected: true },
+  ])('rejects malformed optional resident identity: %j', async (resident) => {
+    await expect(
+      getResidentBillingV2Receipt(makeSession('resident'), 'tx-partial', {
+        resolveAuthority: async (session) => session,
+        invokeCall: async () => ({ ...response(), resident }),
+      }),
+    ).rejects.toThrow(RESIDENT_BILLING_V2_RECEIPT_ERROR);
   });
 
   it('keeps each partial payment on its own deterministic receipt', async () => {

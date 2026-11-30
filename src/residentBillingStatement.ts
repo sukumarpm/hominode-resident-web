@@ -34,6 +34,8 @@ export interface ResidentBillingStatementSummary {
 export interface ResidentBillingStatementBill {
   billId: string;
   sourceVersion: ResidentStatementSource;
+  /** Genuine official number issued by the backend; absent for legacy bills. */
+  invoiceNumber?: string;
   billingPeriod: string;
   amountMinor: number;
   paidAllocationMinor: number;
@@ -177,7 +179,7 @@ function parseBill(value: unknown, requestedPeriod: string): ResidentBillingStat
     'dueDateKey',
     'chargeLines',
     'settlements',
-  ], ['sourceVersion']);
+  ], ['sourceVersion', 'invoiceNumber']);
   const sourceVersion = value.sourceVersion ?? 'billing_v2';
   if (typeof sourceVersion !== 'string' || !STATEMENT_SOURCES.includes(sourceVersion as ResidentStatementSource))
     throw new InvalidStatementResponse();
@@ -218,6 +220,9 @@ function parseBill(value: unknown, requestedPeriod: string): ResidentBillingStat
   return {
     billId: nonEmptyString(value.billId),
     sourceVersion: sourceVersion as ResidentStatementSource,
+    ...(value.invoiceNumber === undefined || value.invoiceNumber === null
+      ? {}
+      : { invoiceNumber: nonEmptyString(value.invoiceNumber) }),
     billingPeriod,
     amountMinor,
     paidAllocationMinor,

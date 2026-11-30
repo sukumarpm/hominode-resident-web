@@ -193,6 +193,23 @@ it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 1, '10000'])(
   },
 );
 
+it('accepts the genuine invoiceNumber the backend adds to issued bills and rejects blank ones', async () => {
+  const numbered = validResponse();
+  (numbered.bills[0] as Record<string, unknown>).invoiceNumber = 'HN-GW-2026-000001';
+  const { dependencies } = setup(numbered);
+  const statement = await getResidentBillingV2Statement(session, '2026-08', dependencies);
+  expect(statement.bills[0].invoiceNumber).toBe('HN-GW-2026-000001');
+
+  const plain = await getResidentBillingV2Statement(session, '2026-08', setup().dependencies);
+  expect(plain.bills[0]).not.toHaveProperty('invoiceNumber');
+
+  const blank = validResponse();
+  (blank.bills[0] as Record<string, unknown>).invoiceNumber = ' ';
+  await expect(
+    getResidentBillingV2Statement(session, '2026-08', setup(blank).dependencies),
+  ).rejects.toThrow(RESIDENT_BILLING_STATEMENT_ERROR);
+});
+
 it('rejects malformed bills and charge lines', async () => {
   const malformedBill = validResponse();
   malformedBill.bills[0].status = 'cancelled';
@@ -271,4 +288,22 @@ it('contains no direct client reads of canonical financial ledger collections', 
   expect(source).not.toMatch(
     /paymentTransactions|paymentAllocations|residentCreditEntries|residentFinancialAccounts/,
   );
+});
+
+
+it.each([42, {}, []])('rejects non-string invoice numbers: %j', async (invoiceNumber) => {
+  const payload = validResponse();
+  Object.assign(payload.bills[0], { invoiceNumber });
+  await expect(
+    getResidentBillingV2Statement(session, '2026-08', setup(payload).dependencies),
+  ).rejects.toThrow(RESIDENT_BILLING_STATEMENT_ERROR);
+});
+
+it.each([undefined, null])('preserves legacy statements without an invoice number: %j', async (invoiceNumber) => {
+  const payload = validResponse();
+  Object.assign(payload.bills[0], { sourceVersion: 'legacy_v1', invoiceNumber });
+  const statement = await getResidentBillingV2Statement(session, '2026-08', setup(payload).dependencies);
+  expect(statement.bills[0].sourceVersion).toBe('legacy_v1');
+  expect(statement.bills[0]).not.toHaveProperty('invoiceNumber');
+  expect(statement.summary).toEqual(payload.summary);
 });
