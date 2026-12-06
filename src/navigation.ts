@@ -46,6 +46,7 @@ export const residentNav: Navigation[] = [
   { path: '', label: 'Dashboard', icon: House },
   { path: 'bills', label: 'Bills & Payments', icon: WalletCards },
   { path: 'apartment', label: 'My Apartment', icon: Building2 },
+  { path: 'parking', label: 'My Parking', icon: ParkingCircle },
   { path: 'visitors', label: 'Visitors', icon: UserRound },
   { path: 'requests', label: 'Service Requests', icon: Wrench },
   { path: 'deliveries', label: 'Deliveries', icon: Truck },

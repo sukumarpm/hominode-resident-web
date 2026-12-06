@@ -40,7 +40,7 @@ export default defineConfig(({ mode, command }) => {
               name: 'offline-browser-harness',
               enforce: 'pre' as const,
               resolveId(source: string, importer?: string) {
-                if (importer?.includes('/src/') && ['./data', './firebase'].includes(source))
+                if (importer?.includes('/src/') && ['./data', './firebase', './residentParkingService'].includes(source))
                   return resolve('e2e/' + source.slice(2) + '.ts');
               },
               configureServer(server: {

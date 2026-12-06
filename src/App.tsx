@@ -1,3 +1,4 @@
+import { MyParking } from './MyParking';
 import { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, Outlet, useParams, Link } from 'react-router-dom';
 import { useAuth } from './session';
@@ -219,6 +220,7 @@ function LegacyResident() {
   const { tenant = '', '*': tail = '' } = useParams();
   const aliases: Record<string, string> = {
     '': '',
+    parking: 'parking',
     unit: 'apartment',
     apartment: 'apartment',
     profile: 'profile',
@@ -298,6 +300,7 @@ export function App() {
               <Route element={<ResidentEventsGuard />}>
                 <Route path="events" element={<ModulePage module="events" routeName="events" />} />
               </Route>
+              <Route path="parking" element={<MyParking />} />
               <Route path="statement" element={<ResidentBillingStatementPage />} />
               <Route path="resident/*" element={<LegacyResident />} />
               <Route path="apartment" element={<ProfilePage apartment />} />

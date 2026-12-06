@@ -1,0 +1,164 @@
+.my-parking {
+  min-width: 0;
+}
+.my-parking .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.my-parking-unit {
+  font-weight: 600;
+  color: #315471;
+}
+.my-parking-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 30px;
+}
+.my-parking-summary > div {
+  background: linear-gradient(130deg, #f3f9ff, #e1efff);
+  border: 1px solid #d2e4f7;
+  border-radius: 16px;
+  padding: 20px;
+}
+.my-parking-summary > div:nth-child(2) {
+  background: linear-gradient(130deg, #f1fcf6, #e0f5e9);
+  border-color: #ccebd9;
+}
+.my-parking-summary > div:nth-child(4) {
+  background: linear-gradient(130deg, #f6f3ff, #eae5fb);
+  border-color: #e0d9f4;
+}
+.my-parking-summary span {
+  display: block;
+  font-size: 13px;
+}
+.my-parking-summary strong {
+  display: block;
+  font-size: 32px;
+  margin-top: 8px;
+}
+.my-parking-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.my-parking-card.card {
+  padding: 22px;
+  min-width: 0;
+}
+.my-parking-card > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.my-parking-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.my-parking-card h3 svg {
+  flex-shrink: 0;
+  color: #1c669f;
+}
+.my-parking-assigned {
+  color: #17763e;
+  background: #ddf7e6;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+.my-parking-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 22px;
+}
+.my-parking .parking-illustration {
+  width: 100%;
+  height: 240px;
+  display: block;
+  border-radius: 12px;
+}
+.my-parking-card dl {
+  margin: 0;
+}
+.my-parking-card dl > div {
+  margin-bottom: 16px;
+}
+.my-parking-card dt {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.my-parking-card dd {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.my-parking-vehicle {
+  border-top: 1px solid #dbe5f0;
+  padding-top: 15px;
+}
+.my-parking-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border: 1px solid #c4ddf6;
+  background: #edf6ff;
+  padding: 20px;
+  border-radius: 16px;
+  margin-top: 26px;
+  font-size: 13px;
+}
+.my-parking-info > svg {
+  flex-shrink: 0;
+  color: #1f6ba9;
+}
+.my-parking-info p {
+  margin: 5px 0;
+}
+.my-parking-info a {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+@media (max-width: 1100px) {
+  .my-parking-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .my-parking-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .my-parking-summary > div {
+    padding: 14px;
+  }
+  .my-parking-info {
+    flex-wrap: wrap;
+  }
+  .my-parking-card.card {
+    padding: 16px;
+  }
+  .my-parking-card h3 {
+    font-size: 20px;
+  }
+  .my-parking-card-body {
+    gap: 14px;
+  }
+  .my-parking .parking-illustration {
+    height: 180px;
+  }
+  .my-parking-card dd {
+    font-size: 13px;
+  }
+}
