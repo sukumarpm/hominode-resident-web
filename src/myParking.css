@@ -162,3 +162,5 @@
     font-size: 13px;
   }
 }
+
+.my-parking-card-body > .page-actions { grid-column: 1 / -1; }

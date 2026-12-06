@@ -4,6 +4,7 @@ import { makeSession } from './fixtures';
 import { authorizedParking, parkingQueries } from '../residentParking';
 import { useResidentParking, watchResidentParking } from '../residentParkingService';
 const m = vi.hoisted(() => ({
+  call: vi.fn(), get: vi.fn(),
   listeners: [] as {
     next: (v: unknown) => void;
     error: (e: Error) => void;
@@ -11,8 +12,10 @@ const m = vi.hoisted(() => ({
     q: unknown;
   }[],
 }));
-vi.mock('../firebase', () => ({ firebase: () => ({ db: {} }) }));
+vi.mock('../firebase', () => ({ firebase: () => ({ db: {} }), call:m.call }));
+vi.mock('../actions',()=>({currentAuthority:async(s:unknown)=>s}));
 vi.mock('firebase/firestore', () => ({
+  getDocsFromServer:m.get,
   collection: (_db: unknown, c: string) => c,
   query: (...args: unknown[]) => args,
   where: (...args: unknown[]) => args,
@@ -123,4 +126,15 @@ it('rejects Admin and mismatched community access before subscribing', () => {
     watchResidentParking({ ...s, community: { ...s.community!, id: 'foreign' } }, () => {}),
   ).toThrow();
   expect(m.listeners).toHaveLength(0);
+});
+
+it('uses the Resident association callable contract for replacement and removal',async()=>{
+ const {associateParkingVehicle}=await import('../residentParkingAssociation');
+ m.call.mockResolvedValue({communityId:'community-1',flatId:'unit-1',slotId:'s'});
+ for(const vehicleId of ['v1',null]){await associateParkingVehicle(makeSession(),{id:'s',data:d},vehicleId);expect(m.call).toHaveBeenLastCalledWith('setParkingSlotVehicleAssociation',{slotId:'s',vehicleId});}
+});
+it('filters eligible registered vehicles by category and existing associations',async()=>{
+ const {eligibleParkingVehicles}=await import('../residentParkingAssociation');
+ m.get.mockResolvedValue({docs:[{id:'free',data:()=>({communityId:'community-1',flatId:'unit-1',vehicleType:'Car'})},{id:'bike',data:()=>({communityId:'community-1',flatId:'unit-1',vehicleType:'Scooter'})},{id:'used',data:()=>({communityId:'community-1',flatId:'unit-1',vehicleType:'Car'})}]});
+ const rows=await eligibleParkingVehicles(makeSession(),{id:'s',data:{...d,slotType:'Car'}},[{id:'other',data:{...d,vehicleId:'used'}}]);expect(rows.map(r=>r.id)).toEqual(['free']);
 });

@@ -5,10 +5,11 @@ import { Boundary, State } from './components';
 import { useRows } from './data';
 import { first, str, type Session } from './models';
 import { useAuth } from './session';
-import { hasVehicle, parkingScope, slotCategory } from './residentParking';
+import { hasVehicle, assigned, parkingScope, slotCategory } from './residentParking';
 import { useResidentParking } from './residentParkingService';
 import { ParkingIllustration } from './ParkingIllustration';
 import './myParking.css';
+import { ParkingVehicleAssociation } from './ParkingVehicleAssociation';
 export function MyParking() {
   const { session } = useAuth();
   if (!session) return <Boundary message="Sign in to view your parking allocations." />;
@@ -105,7 +106,7 @@ function ParkingContent({ session }: { session: Session }) {
                 <span className="my-parking-assigned">Assigned</span>
               </header>
               <div className="my-parking-card-body">
-                <ParkingIllustration category={slotCategory(d)} hasVehicle={hasVehicle(d)} />
+                <ParkingIllustration category={slotCategory(d)} hasVehicle={assigned(d)} />
                 <dl>
                   <div>
                     <dt>Parking Type</dt>
@@ -128,10 +129,16 @@ function ParkingContent({ session }: { session: Session }) {
                             ['vehicleNumber', 'plateNumber', 'registrationNumber'],
                             'Registration unavailable',
                           )
-                        : 'Not associated'}
+                        : 'No associated vehicle'}
                     </dd>
                   </div>
                 </dl>
+                <ParkingVehicleAssociation
+                  session={session}
+                  slot={{ id, data: d }}
+                  slots={rows}
+                  onDone={() => setRevision((v) => v + 1)}
+                />
               </div>
             </article>
           ))}
