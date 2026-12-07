@@ -1,3 +1,4 @@
+import { ResidentVehicleActions } from './ResidentVehicleActions';
 import { communityDate } from './residentVisitor';
 import { billDisplayReference } from './billReference';
 import { ResidentApartmentInfo, ResidentProfileDetails } from './ResidentApartment';
@@ -1088,7 +1089,7 @@ function ScopedModule({
           <p role="status">This record is no longer available in your community.</p>
         )}
         {selected && (
-          <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} />
+          <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} onVehicleSaved={()=>{close();setRevision(v=>v+1);}} />
         )}
       </>
     );
@@ -1104,6 +1105,7 @@ function ScopedModule({
         </div>
         <div className="page-actions">
           <AdminCreateButtons s={s} module={module} />
+          {module === 'vehicles' && s.role === 'resident' && <ResidentVehicleActions session={s} onSaved={()=>setRevision(v=>v+1)}/>}
           {module === 'billing' && (
             <>
               <Link className="outline-link" to={base + 'payments'}>
@@ -1368,6 +1370,7 @@ function ScopedModule({
                         >
                           View <ArrowRight size={15} />
                         </button>
+                        {module === 'vehicles' && s.role === 'resident' && <ResidentVehicleActions session={s} row={row} onSaved={()=>setRevision(v=>v+1)}/>}
                       </td>
                     </tr>
                   ))}
@@ -1397,7 +1400,7 @@ function ScopedModule({
         <p role="status">This record is no longer available in your community.</p>
       )}
       {selected && (
-        <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} />
+        <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} onVehicleSaved={()=>{close();setRevision(v=>v+1);}} />
       )}{' '}
       {module === 'visitors' && visitorFeedback && <p role="status">{visitorFeedback}</p>}
       {create &&
@@ -1518,11 +1521,13 @@ function RecordDetails({
   module,
   row,
   onClose,
+  onVehicleSaved,
 }: {
   s: Session;
   module: Module;
   row: Row;
   onClose: () => void;
+  onVehicleSaved?: () => void;
 }) {
   const [visitorPassRevision, setVisitorPassRevision] = useState(0);
   const [busy, setBusy] = useState(false),
@@ -1617,6 +1622,7 @@ function RecordDetails({
           title={titleOf(d)}
         />
       )}
+      {module === 'vehicles' && s.role === 'resident' && <ResidentVehicleActions session={s} row={row} onSaved={onVehicleSaved || onClose}/>}
       {module === 'facilities' ? (
         <div className="resident-facility-details">
           <FacilityGallery data={d} />

@@ -153,8 +153,8 @@ function ParkingContent({ session }: { session: Session }) {
             contact your Community Admin.
           </p>
           <p>
-            View registered vehicles using Manage My Vehicles. Vehicle registration and changes are
-            available in the Resident mobile app.
+            Add, edit, or delete your vehicles using Manage My Vehicles. Remove the parking
+            association before deleting a vehicle or changing its registration or type.
           </p>
         </div>
         <Link to={base + '/messages'}>Admin Chat</Link>

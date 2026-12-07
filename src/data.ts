@@ -43,6 +43,7 @@ export interface Spec {
   announcementFeed?: 'resident';
   residentV2Payments?: { communityId: string; residentId: string };
   residentWall?: boolean;
+  residentVehicles?: {communityId:string;flatId:string;uid:string};
 }
 export function querySpec(s: Session, m: Module): Spec {
   if (s.role === 'superAdmin') {
@@ -101,7 +102,8 @@ export function querySpec(s: Session, m: Module): Spec {
         ['residentId', '==', s.uid],
         ['flatId', '==', s.profile.flatId],
       );
-    if (['billing', 'payments', 'vehicles'].includes(m))
+    if (m === 'vehicles') return {collection:'vehicles',filters,residentVehicles:{communityId,flatId:s.profile.flatId,uid:s.uid}};
+    if (['billing', 'payments'].includes(m))
       filters.push(['flatId', '==', s.profile.flatId]);
     if (['payments', 'bookings'].includes(m)) filters.push(['userId', '==', s.uid]);
     if (m === 'messages') filters.push(['participantIds', 'array-contains', s.uid]);
@@ -536,6 +538,15 @@ function subscribe(key: string, spec: Spec, notify: () => void) {
           ),
         );
       stop = () => stops.forEach((s) => s());
+    } else if (spec.residentVehicles) {
+      const scope=spec.residentVehicles,parts=new Map<string,Row[]>();
+      const stops=[['userId',scope.uid],['flatId',scope.flatId]].map(([field,value])=>onSnapshot(
+        query(collection(firebase().db,'vehicles'),where('communityId','==',scope.communityId),where(field,'==',value)),snap=>{
+          if(!active||failed)return;
+          parts.set(field,snap.docs.map(d=>({id:d.id,data:d.data()})));
+          if(parts.size===2)accept([...new Map([...parts.values()].flat().filter(r=>r.data.communityId===scope.communityId&&(r.data.userId===scope.uid||r.data.flatId===scope.flatId)).map(r=>[r.id,r])).values()]);
+        },error));
+      stop=()=>stops.forEach(s=>s());
     } else if (spec.document) {
       stop = onSnapshot(
         doc(firebase().db, spec.collection, spec.document),

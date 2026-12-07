@@ -88,7 +88,7 @@ export function ParkingVehicleAssociation({
           <p>Select a compatible registered vehicle for this flat.</p>
           {choices === null && !error && <p role="status">Loading registered vehicles…</p>}
           {choices?.length === 0 && (
-            <p>No eligible registered vehicles. Register a vehicle using Resident Mobile.</p>
+            <p>No eligible registered vehicles. Add a compatible vehicle using Manage My Vehicles.</p>
           )}
           {!!choices?.length && (
             <label>
