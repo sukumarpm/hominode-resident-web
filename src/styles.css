@@ -4852,3 +4852,6 @@ dialog.resident-reschedule-dialog {width:720px;max-width:calc(100vw - 24px);padd
 
 .facilities-bookings-link {position:static;display:flex;width:100%;margin-bottom:16px;padding:14px 16px;color:#0e4778;border-color:#dce6f3;background:white;}
 .facilities-bookings-link > span:last-child {margin-left:auto;font-size:22px;}
+
+.resident-slot-grid {grid-auto-rows:88px;}
+.resident-slot-grid button {height:88px;padding:14px;border-radius:12px;box-sizing:border-box;}

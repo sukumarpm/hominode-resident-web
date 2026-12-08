@@ -182,6 +182,7 @@ export function ResidentBookingReschedule({
           </button>
         )}
       </div>
+      {busy&&<p role="status"><progress aria-label="Rescheduling booking"/> Rescheduling booking…</p>}
       <footer className="resident-reschedule-actions">
         <button type="button" disabled={busy} onClick={onClose}>
           Back

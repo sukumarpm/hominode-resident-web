@@ -277,6 +277,7 @@ export function ResidentFacilityBooking({
             void submit();
           }}
         >
+          {busy&&<p role="status"><progress aria-label="Processing booking"/> {mode==='cancel'?'Cancelling booking…':'Confirming booking…'}</p>}
           <fieldset disabled={busy}>
             {mode === 'cancel' ? (
               <p>
