@@ -378,3 +378,7 @@ it.each(['confirmed', 'cancelled', 'completed'])(
     ).not.toBeInTheDocument();
   },
 );
+
+it('provides compact direct access to the existing resident bookings route',()=>{
+ mount();const shortcut=screen.getByRole('link',{name:/My Bookings/});expect(shortcut).toHaveAttribute('href','/green-valley/bookings');expect(shortcut).toHaveTextContent('View and manage your reservations');
+});

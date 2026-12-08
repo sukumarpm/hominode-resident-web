@@ -121,3 +121,24 @@ export function statementFacilityRefunds(statement: {
     rows.set(String(r.id), r);
   return [...rows.values()];
 }
+
+export function bookingDateKey(b: Data, zone: unknown): string {
+  if (typeof b.bookingDateKey === 'string') return b.bookingDateKey;
+  const date = (b.date as { toDate?: () => Date })?.toDate?.();
+  if (!date || typeof zone !== 'string') return '';
+  try {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone: zone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+      })
+        .formatToParts(date)
+        .map((v) => [v.type, v.value]),
+    );
+    return `${p.year}-${p.month}-${p.day}`;
+  } catch {
+    return '';
+  }
+}

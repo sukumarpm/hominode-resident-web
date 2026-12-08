@@ -4834,3 +4834,21 @@ img.avatar {
 .resident-statement-export:hover{background:#265785}
 .resident-statement-export:focus-visible{outline:3px solid #83b5ee;outline-offset:2px}
 @media(max-width:760px){.resident-statement-header{align-items:stretch;flex-direction:column}.resident-statement-export{width:fit-content}}
+
+/* Shared resident booking controls. */
+.facilities-bookings-link { gap:12px; text-align:left; }
+.facilities-bookings-link span { display:grid; gap:3px; }
+.facilities-bookings-link small { font-size:12px; font-weight:400; }
+dialog.resident-reschedule-dialog {width:720px;max-width:calc(100vw - 24px);padding:0;overflow:hidden;}
+.resident-reschedule-dialog .dialog-heading {padding:20px;margin:0;border-bottom:1px solid var(--line);}
+.resident-reschedule-content {overflow-y:auto;max-height:calc(90dvh - 180px);padding:20px;display:grid;gap:18px;}
+.resident-reschedule-content p {margin:4px 0;}
+.resident-slot-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;}
+.resident-slot-grid button {text-align:left;min-height:72px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#0e4778;padding:14px;display:grid;gap:6px;}
+.resident-slot-grid button[aria-pressed=true] {background:#0e4778;color:#fff;border-color:#0e4778;}
+.resident-slot-grid button:disabled {background:#f6f8fa;color:#727c8e;opacity:1;}
+.resident-reschedule-actions {padding:16px 20px;border-top:1px solid var(--line);display:flex;gap:12px;justify-content:flex-end;background:white;}
+.resident-reschedule-actions .primary {background:#0e4778;color:white;}
+
+.facilities-bookings-link {position:static;display:flex;width:100%;margin-bottom:16px;padding:14px 16px;color:#0e4778;border-color:#dce6f3;background:white;}
+.facilities-bookings-link > span:last-child {margin-left:auto;font-size:22px;}

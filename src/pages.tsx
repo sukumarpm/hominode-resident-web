@@ -979,12 +979,13 @@ function ScopedModule({
             <span>Stronger</span>
             <span>Community</span>
           </div>
-          <Link className="facilities-bookings-link" to={base + 'bookings'}>
-            <CalendarDays size={17} />
-            My bookings
-          </Link>
+
         </section>
 
+          <Link className="facilities-bookings-link" to={base + 'bookings'}>
+            <CalendarDays size={17} />
+            <span><strong>My Bookings</strong><small>View and manage your reservations</small></span><span aria-hidden="true">›</span>
+          </Link>
         <section className="facilities-controls" aria-label="Facility filters">
           <div className="facility-category-tabs">
             {categories.map(({ key, label }) => (
@@ -1121,7 +1122,7 @@ function ScopedModule({
           <p role="status">This record is no longer available in your community.</p>
         )}
         {selected && (
-          <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} onVehicleSaved={()=>{close();setRevision(v=>v+1);}} />
+          <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} onBookingSaved={(message)=>{close();setRevision(v=>v+1);setVisitorFeedback(message);}} onVehicleSaved={()=>{close();setRevision(v=>v+1);}} />
         )}
       </>
     );
@@ -1437,9 +1438,9 @@ function ScopedModule({
         <p role="status">This record is no longer available in your community.</p>
       )}
       {selected && (
-        <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} onVehicleSaved={()=>{close();setRevision(v=>v+1);}} />
+        <RecordDetails key={selected.id} s={s} module={module} row={selected} onClose={close} onBookingSaved={(message)=>{close();setRevision(v=>v+1);setVisitorFeedback(message);}} onVehicleSaved={()=>{close();setRevision(v=>v+1);}} />
       )}{' '}
-      {module === 'visitors' && visitorFeedback && <p role="status">{visitorFeedback}</p>}
+      {['visitors','bookings'].includes(module) && visitorFeedback && <p role="status">{visitorFeedback}</p>}
       {create &&
         (module === 'visitors' ? (
           <ResidentVisitorForm
@@ -1559,12 +1560,14 @@ function RecordDetails({
   row,
   onClose,
   onVehicleSaved,
+  onBookingSaved,
 }: {
   s: Session;
   module: Module;
   row: Row;
   onClose: () => void;
   onVehicleSaved?: () => void;
+  onBookingSaved?: (message:string)=>void;
 }) {
   const [visitorPassRevision, setVisitorPassRevision] = useState(0);
   const [busy, setBusy] = useState(false),
@@ -1579,7 +1582,8 @@ function RecordDetails({
     },
     [receipt],
   );
-  const d = row.data;
+  const [liveBooking,setLiveBooking]=useState(row.data);
+  const d = module==='bookings'?liveBooking:row.data;
   useEffect(() => {
     let active = true;
 
@@ -1744,7 +1748,7 @@ function RecordDetails({
         </Link>
       )}
       {module === 'facilities' && <ResidentFacilityBooking session={s} facilityId={row.id} data={d} />}
-      {module === 'bookings' && <ResidentFacilityBooking session={s} bookingId={row.id} data={d} />}
+      {module === 'bookings' && <ResidentFacilityBooking session={s} bookingId={row.id} data={d} onUpdated={setLiveBooking} onCompleted={onBookingSaved} />}
       {module === 'residents' && s.role === 'admin' && <ResidentReview s={s} row={row} />}
       <div className="detail-actions">
         <fieldset disabled={busy}>

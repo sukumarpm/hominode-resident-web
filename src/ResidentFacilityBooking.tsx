@@ -10,17 +10,22 @@ import {
 import { call, firebase } from './firebase';
 import { currentAuthority } from './actions';
 import type { Data, Session } from './models';
+import { ResidentBookingReschedule } from './ResidentBookingReschedule';
 import { facilityPriceMinor, bookingIsUpcoming } from './facilityBooking';
 export function ResidentFacilityBooking({
   session,
   bookingId,
   facilityId,
   data,
+  onUpdated,
+  onCompleted,
 }: {
   session: Session;
   bookingId?: string;
   facilityId?: string;
   data: Data;
+  onUpdated?: (data: Data) => void;
+  onCompleted?: (message: string) => void;
 }) {
   const [b, setB] = useState(data),
     [facility, setFacility] = useState<Data>(),
@@ -47,6 +52,7 @@ export function ResidentFacilityBooking({
         throw Error('Booking access unavailable.');
       const next = snapshot.data();
       setB(next);
+      onUpdated?.(next);
       if (next.facilityTransactionId) {
         const rows = await getDocsFromServer(
           query(
@@ -65,7 +71,7 @@ export function ResidentFacilityBooking({
         setRefund(sum);
       } else setRefund(0);
     }
-  }, [bookingId, session]);
+  }, [bookingId, session, onUpdated]);
   useEffect(() => {
     void load().catch(() => setError('Unable to verify booking or refund history.'));
     const timer = setInterval(() => {
@@ -188,7 +194,15 @@ export function ResidentFacilityBooking({
         }
       }
       setMode('');
-      if (bookingId) await load();
+      if (bookingId) {
+        // The mutation succeeded; a later read failure must not turn it into a failed action.
+        onCompleted?.(
+          mode === 'cancel'
+            ? 'Booking cancelled successfully.'
+            : 'Booking rescheduled successfully.',
+        );
+        if (!onCompleted) await load();
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Booking operation failed.');
     } finally {
@@ -242,7 +256,21 @@ export function ResidentFacilityBooking({
           Book facility
         </button>
       )}
-      {mode && (
+      {mode === 'move' && facility && bookingId && (
+        <ResidentBookingReschedule
+          session={session}
+          bookingId={bookingId}
+          booking={b}
+          facility={facility}
+          onClose={() => setMode('')}
+          onSaved={() => {
+            setMode('');
+            onCompleted?.('Booking rescheduled successfully.');
+            if (!onCompleted) void load();
+          }}
+        />
+      )}
+      {mode && mode !== 'move' && (
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -252,8 +280,11 @@ export function ResidentFacilityBooking({
           <fieldset disabled={busy}>
             {mode === 'cancel' ? (
               <p>
-                Cancel this booking? Payments are non-refundable by default. No automatic refund or
-                credit is issued.
+                {b.paymentStatus === 'paid' ||
+                Boolean(b.facilityTransactionId) ||
+                (b.paymentStatus == null && Number(b.price || 0) > 0)
+                  ? 'Cancel this booking? Payments are non-refundable by default. No automatic refund or credit is issued.'
+                  : 'Cancel this booking and release the reservation?'}
               </p>
             ) : (
               <>

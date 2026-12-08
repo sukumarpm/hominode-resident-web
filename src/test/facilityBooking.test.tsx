@@ -18,12 +18,17 @@ const facility = {
   communityId: 'community-1',
   isFree: false,
   pricePerDay: 250,
-  timeSlots: ['10:00 AM - 11:00 AM'],
+  name: 'Swimming Pool',
+  timeSlots: ['10:00 AM - 11:00 AM', '11:00 AM - 12:00 PM', '12:00 PM - 1:00 PM'],
 };
 const booking = {
   userId: 'resident-1',
   communityId: 'community-1',
   amenityId: 'pool',
+  bookingTimeZone: 'Asia/Manila',
+  bookingDateKey: '2030-01-15',
+  timeSlot: '10:00 AM - 11:00 AM',
+  numberOfPeople: 4,
   bookingType: 'daily',
   status: 'pending',
   paymentStatus: 'awaiting_payment',
@@ -45,7 +50,17 @@ beforeEach(() => {
   m.rows.mockResolvedValue({ docs: [] });
   m.call.mockImplementation(async (name) =>
     name === 'getAmenityAvailability'
-      ? { dates: { '2030-01-15': { slots: { '10:00 AM - 11:00 AM': { available: true } } } } }
+      ? {
+          dates: {
+            '2030-01-15': {
+              slots: {
+                '10:00 AM - 11:00 AM': { available: true },
+                '11:00 AM - 12:00 PM': { available: true },
+                '12:00 PM - 1:00 PM': { available: false },
+              },
+            },
+          },
+        }
       : {
           bookingId: 'new',
           status: 'pending',
@@ -125,15 +140,20 @@ it('cancels and reschedules through trusted callables without changing financial
   fireEvent.change(screen.getByLabelText('Booking date (community time)'), {
     target: { value: '2030-01-15' },
   });
-  fireEvent.change(screen.getByLabelText('Time slot'), {
-    target: { value: '10:00 AM - 11:00 AM' },
-  });
-  fireEvent.click(screen.getByRole('checkbox'));
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm rescheduling' }));
+  const target = await screen.findByRole('button', { name: /11:00 AM - 12:00 PM Available/ });
+  expect(
+    screen.getByRole('button', { name: /10:00 AM - 11:00 AM Current reservation/ }),
+  ).toBeDisabled();
+  expect(screen.getByRole('button', { name: /12:00 PM - 1:00 PM Unavailable/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Confirm Rescheduling' })).toBeDisabled();
+  fireEvent.click(target);
+  expect(m.call).not.toHaveBeenCalledWith('rescheduleAmenityBooking', expect.anything());
+  expect(screen.getByText(/Proposed: 2030-01-15/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm Rescheduling' }));
   await waitFor(() =>
     expect(m.call).toHaveBeenCalledWith(
       'rescheduleAmenityBooking',
-      expect.objectContaining({ bookingId: 'b', timeSlot: '10:00 AM - 11:00 AM' }),
+      expect.objectContaining({ bookingId: 'b', timeSlot: '11:00 AM - 12:00 PM' }),
     ),
   );
 });
@@ -170,7 +190,17 @@ it('free bookings require no payment policy acknowledgement', async () => {
   m.get.mockResolvedValue({ exists: () => true, data: () => ({ ...facility, isFree: true }) });
   m.call.mockImplementation(async (name) =>
     name === 'getAmenityAvailability'
-      ? { dates: { '2030-01-15': { slots: { '10:00 AM - 11:00 AM': { available: true } } } } }
+      ? {
+          dates: {
+            '2030-01-15': {
+              slots: {
+                '10:00 AM - 11:00 AM': { available: true },
+                '11:00 AM - 12:00 PM': { available: true },
+                '12:00 PM - 1:00 PM': { available: false },
+              },
+            },
+          },
+        }
       : { status: 'confirmed', paymentStatus: 'not_required' },
   );
   render(
@@ -191,4 +221,92 @@ it('free bookings require no payment policy acknowledgement', async () => {
   });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
   expect(await screen.findByText('Free booking confirmed.')).toBeVisible();
+});
+
+it('cancellation requires confirmation and reports success to close and refresh the parent', async () => {
+  const completed = vi.fn(),
+    updated = vi.fn();
+  render(
+    <ResidentFacilityBooking
+      session={makeSession()}
+      bookingId="b"
+      data={booking}
+      onUpdated={updated}
+      onCompleted={completed}
+    />,
+  );
+  await waitFor(() => expect(updated).toHaveBeenCalledWith(booking));
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }));
+  expect(m.call).not.toHaveBeenCalledWith('cancelAmenityBooking', expect.anything());
+  expect(screen.getByText('Cancel this booking and release the reservation?')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+  await waitFor(() => expect(completed).toHaveBeenCalledWith('Booking cancelled successfully.'));
+});
+it('reschedule failures keep the original reservation and prevent duplicate submissions', async () => {
+  let reject!: (e: Error) => void;
+  const pending = new Promise((_, r) => {
+    reject = r;
+  });
+  const completed = vi.fn();
+  render(
+    <ResidentFacilityBooking
+      session={makeSession()}
+      bookingId="b"
+      data={booking}
+      onCompleted={completed}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
+  const target = await screen.findByRole('button', { name: /11:00 AM - 12:00 PM Available/ });
+  fireEvent.click(target);
+  m.call.mockImplementationOnce(() => pending);
+  const confirm = screen.getByRole('button', { name: 'Confirm Rescheduling' });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(m.call.mock.calls.filter((c) => c[0] === 'rescheduleAmenityBooking')).toHaveLength(1),
+  );
+  reject(Error('Not enough capacity'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not enough capacity');
+  expect(completed).not.toHaveBeenCalled();
+  expect(screen.getByText(/Current: 2030-01-15/)).toBeVisible();
+});
+it('a stale availability response cannot replace the latest date', async () => {
+  let oldResolve!: (v: unknown) => void;
+  const old = new Promise((r) => {
+    oldResolve = r;
+  });
+  m.call.mockImplementationOnce(() => old);
+  render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={booking} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
+  await screen.findByRole('dialog', { name: 'Reschedule booking' });
+  m.call.mockResolvedValueOnce({
+    dates: { '2030-01-16': { slots: { '11:00 AM - 12:00 PM': { available: true } } } },
+  });
+  fireEvent.change(screen.getByLabelText('Booking date (community time)'), {
+    target: { value: '2030-01-16' },
+  });
+  const target = await screen.findByRole('button', { name: /11:00 AM - 12:00 PM Available/ });
+  expect(target).toBeEnabled();
+  oldResolve({
+    dates: { '2030-01-15': { slots: { '11:00 AM - 12:00 PM': { available: false } } } },
+  });
+  await waitFor(() => expect(target).toBeEnabled());
+  expect(screen.getByLabelText('Booking date (community time)')).toHaveValue('2030-01-16');
+});
+
+it('disables started slots even when availability reports remaining capacity', async () => {
+  render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={booking} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
+  await screen.findByRole('dialog', { name: 'Reschedule booking' });
+  m.call.mockResolvedValueOnce({ dates: { '2020-01-15': { slots: {
+    '11:00 AM - 12:00 PM': { available: true },
+  } } } });
+  fireEvent.change(screen.getByLabelText('Booking date (community time)'), {
+    target: { value: '2020-01-15' },
+  });
+  await waitFor(() => expect(screen.queryByText('Checking availability…')).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: /11:00 AM - 12:00 PM Unavailable/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Confirm Rescheduling' })).toBeDisabled();
+  expect(m.call).not.toHaveBeenCalledWith('rescheduleAmenityBooking', expect.anything());
 });
