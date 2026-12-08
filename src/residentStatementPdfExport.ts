@@ -1,3 +1,4 @@
+import {facilityActivityText,statementFacilityRefunds} from './facilityBooking';
 import type { Session } from './models';
 import type { ResidentBillingStatement } from './residentBillingStatement';
 import { formatInrMinorUnits } from './models';
@@ -116,6 +117,8 @@ export function buildResidentStatementPrintHtml(statement: ResidentBillingStatem
       [summary.statusCounts.paid, summary.statusCounts.pending, summary.statusCounts.partially_paid, summary.statusCounts.overdue].join(' / '),
       '</strong></div>',
     '</section>',
+    `<p>${escapeHtml(facilityActivityText(statement.facilityRefundActivity))}</p>`,
+    ...statementFacilityRefunds(statement).map(r=>`<p>Exceptional refund: INR ${(Number(r.amountMinor)/100).toFixed(2)} · ${escapeHtml(String(r.payoutMethod))} · Bill ${escapeHtml(String(r.billId))}</p>`),
     billMarkup || '<p class="muted">No bills for the selected billing period.</p>',
     '<footer class="footer">Generated from verified Hominode billing records. Values are shown in INR. ',
     'Available account credit is a current account balance, not a payment received during this period.',

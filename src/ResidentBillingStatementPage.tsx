@@ -1,3 +1,4 @@
+import {facilityActivityText,statementFacilityRefunds} from './facilityBooking';
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from './session';
 import {
@@ -198,6 +199,8 @@ export function ResidentBillingStatementPage({
       ) : statement ? (
         <>
           <StatementSummary summary={statement.summary} />
+          <p>{facilityActivityText(statement.facilityRefundActivity)}</p>
+          {statementFacilityRefunds(statement).map(r=><p key={String(r.id)}>Exceptional refund: INR {(Number(r.amountMinor)/100).toFixed(2)} · Bill {String(r.billId)} · {String(r.payoutMethod)} · {new Date(Number(r.payoutAtMs)).toISOString()}</p>)}
           {statement.bills.length === 0 ? (
             <section className="resident-statement-empty" aria-live="polite">
               <h2>No bills for this month</h2>

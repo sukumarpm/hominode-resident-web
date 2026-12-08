@@ -1,0 +1,361 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  collection,
+  doc,
+  getDocFromServer,
+  getDocsFromServer,
+  query,
+  where,
+} from 'firebase/firestore';
+import { call, firebase } from './firebase';
+import { currentAuthority } from './actions';
+import type { Data, Session } from './models';
+import { facilityPriceMinor, bookingIsUpcoming } from './facilityBooking';
+export function ResidentFacilityBooking({
+  session,
+  bookingId,
+  facilityId,
+  data,
+}: {
+  session: Session;
+  bookingId?: string;
+  facilityId?: string;
+  data: Data;
+}) {
+  const [b, setB] = useState(data),
+    [facility, setFacility] = useState<Data>(),
+    [mode, setMode] = useState(''),
+    [date, setDate] = useState(''),
+    [slot, setSlot] = useState(''),
+    [type, setType] = useState('daily'),
+    [people, setPeople] = useState('1'),
+    [instructions, setInstructions] = useState('Contact Community Admin for payment instructions.'),
+    [refund, setRefund] = useState<number>(),
+    [checked, setChecked] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(''),
+    [, tick] = useState(0);
+  const lock = useRef(false);
+  const load = useCallback(async () => {
+    if (bookingId) {
+      const snapshot = await getDocFromServer(doc(firebase().db, 'bookings', bookingId));
+      if (
+        !snapshot.exists() ||
+        snapshot.data().userId !== session.uid ||
+        snapshot.data().communityId !== session.community?.id
+      )
+        throw Error('Booking access unavailable.');
+      const next = snapshot.data();
+      setB(next);
+      if (next.facilityTransactionId) {
+        const rows = await getDocsFromServer(
+          query(
+            collection(firebase().db, 'facilityRefundTransactions'),
+            where('communityId', '==', session.community!.id),
+            where('residentId', '==', session.uid),
+          ),
+        );
+        let sum = 0;
+        for (const row of rows.docs)
+          if (row.data().transactionId === next.facilityTransactionId) {
+            const n = row.data().amountMinor;
+            if (!Number.isSafeInteger(n) || n <= 0) throw Error('Invalid refund history');
+            sum += n;
+          }
+        setRefund(sum);
+      } else setRefund(0);
+    }
+  }, [bookingId, session]);
+  useEffect(() => {
+    void load().catch(() => setError('Unable to verify booking or refund history.'));
+    const timer = setInterval(() => {
+      tick((n) => n + 1);
+      void load().catch(() => setError('Unable to verify booking or refund history.'));
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [load]);
+  const expiry = (b.reservationExpiresAt as { toMillis?: () => number })?.toMillis?.();
+  const expired =
+    b.paymentStatus === 'awaiting_payment' && expiry !== undefined && Date.now() >= expiry;
+  const upcoming = bookingIsUpcoming(b, b.bookingTimeZone || session.community?.data.timeZone);
+  const eligible =
+    bookingId &&
+    b.userId === session.uid &&
+    !expired &&
+    upcoming &&
+    ['pending', 'approved', 'confirmed'].includes(String(b.status));
+  async function open(next: string) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await currentAuthority(session);
+      const id = facilityId || String(b.amenityId);
+      const snapshot = await getDocFromServer(doc(firebase().db, 'amenities', id));
+      if (!snapshot.exists() || snapshot.data().communityId !== session.community!.id)
+        throw Error('Facility unavailable.');
+      setFacility(snapshot.data());
+      setDate(String(b.bookingDateKey || ''));
+      setSlot('');
+      setChecked(false);
+      setMode(next);
+      try {
+        const cfg = await getDocFromServer(
+          doc(firebase().db, 'communityPaymentConfigs', session.community!.id),
+        );
+        const upi = cfg.data()?.directUpi;
+        if (
+          upi?.enabled === true &&
+          typeof upi.vpa === 'string' &&
+          typeof upi.payeeName === 'string'
+        )
+          setInstructions(
+            `Community Direct UPI: ${upi.vpa} · Payee: ${upi.payeeName}. Contact Community Admin for other methods.`,
+          );
+      } catch {
+        setInstructions('Payment instructions could not be loaded. Contact Community Admin.');
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unable to load facility.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  let price: number | undefined;
+  try {
+    if (facility)
+      price = facilityPriceMinor(
+        facility,
+        session,
+        bookingId ? String(b.bookingType || 'daily') : type,
+      );
+  } catch {
+    // An unavailable price disables submission.
+  }
+  async function submit() {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await currentAuthority(session);
+      if (mode === 'cancel') await call('cancelAmenityBooking', { bookingId });
+      else {
+        if (!/^\d{4}-\d\d-\d\d$/.test(date) || !slot || price === undefined)
+          throw Error('Choose a valid date and available slot.');
+        if (price > 0 && !checked)
+          throw Error('Acknowledge payment verification and the non-refundable policy.');
+        const dateMs = Date.parse(date + 'T00:00:00Z');
+        const amenityId = facilityId || String(b.amenityId);
+        const availability = await call<Data>('getAmenityAvailability', {
+          amenityId,
+          startDateMs: dateMs,
+          endDateMs: dateMs,
+          timezoneOffsetMinutes: 0,
+          numberOfPeople: bookingId ? Number(b.numberOfPeople || 1) : Number(people),
+        });
+        const day = (
+          availability.dates as Record<string, { slots: Record<string, { available: boolean }> }>
+        )?.[date];
+        if (
+          day?.slots?.[slot]?.available !== true &&
+          !(bookingId && date === b.bookingDateKey && slot === b.timeSlot)
+        )
+          throw Error('Selected slot is unavailable. Choose another slot.');
+        if (bookingId)
+          await call('rescheduleAmenityBooking', {
+            bookingId,
+            dateMs,
+            timeSlot: slot,
+            timezoneOffsetMinutes: 0,
+          });
+        else {
+          const result = await call<Data>('createAmenityBooking', {
+            amenityId,
+            dateMs,
+            timeSlot: slot,
+            timezoneOffsetMinutes: 0,
+            numberOfPeople: Number(people),
+            bookingType: type,
+          });
+          setError(
+            result.paymentStatus === 'awaiting_payment'
+              ? `Reservation awaiting Community Admin verification. Payable INR ${(Number(result.amountMinor) / 100).toFixed(2)}. Payment deadline: ${new Date(Number(result.reservationExpiresAtMs)).toLocaleString()}`
+              : 'Free booking confirmed.',
+          );
+        }
+      }
+      setMode('');
+      if (bookingId) await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Booking operation failed.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+  return (
+    <section aria-label="Facility booking">
+      {bookingId && (
+        <>
+          <p>
+            {Number(b.amountMinor ?? Number(b.price || 0) * 100) === 0
+              ? 'Free booking'
+              : 'Paid booking'}{' '}
+            · Booking: {expired ? 'expired' : String(b.status)} · Payment:{' '}
+            {expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded')}
+          </p>
+          {expiry && <p>Reservation expiry: {new Date(expiry).toLocaleString()} (local time)</p>}
+          <p>
+            Booking amount: INR{' '}
+            {(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2)} · Exceptional
+            refunds: {refund === undefined ? 'Unavailable' : `INR ${(refund / 100).toFixed(2)}`}
+          </p>
+          {eligible && !mode && (
+            <>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setMode('cancel');
+                  setError('');
+                }}
+              >
+                Cancel booking
+              </button>
+              <button disabled={busy} onClick={() => void open('move')}>
+                Reschedule
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {bookingId && Boolean(b.facilityTransactionId) && (
+        <p>
+          Verified receipt: {String(b.facilityTransactionId)} · Method:{' '}
+          {String(b.paymentMethod || 'Not recorded')}
+        </p>
+      )}
+      {!bookingId && !mode && (
+        <button disabled={busy} onClick={() => void open('create')}>
+          Book facility
+        </button>
+      )}
+      {mode && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <fieldset disabled={busy}>
+            {mode === 'cancel' ? (
+              <p>
+                Cancel this booking? Payments are non-refundable by default. No automatic refund or
+                credit is issued.
+              </p>
+            ) : (
+              <>
+                <label>
+                  Booking date (community time)
+                  <input
+                    type="date"
+                    required
+                    value={date}
+                    onChange={(e) => {
+                      setDate(e.target.value);
+                      setChecked(false);
+                    }}
+                  />
+                </label>
+                <label>
+                  Time slot
+                  <select required value={slot} onChange={(e) => setSlot(e.target.value)}>
+                    <option value="">Choose slot</option>
+                    {((facility?.timeSlots as string[]) || []).map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+                {!bookingId && (
+                  <>
+                    <label>
+                      Booking type
+                      <select
+                        value={type}
+                        onChange={(e) => {
+                          setType(e.target.value);
+                          setChecked(false);
+                        }}
+                      >
+                        {[
+                          'daily',
+                          ...(facility?.hasSubscriptionPackages
+                            ? ['weekly', 'monthly', 'yearly']
+                            : []),
+                        ].map((v) => (
+                          <option key={v}>{v}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      People
+                      <input
+                        type="number"
+                        min="1"
+                        required
+                        value={people}
+                        onChange={(e) => setPeople(e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
+                <p>
+                  Payable:{' '}
+                  {price === undefined
+                    ? 'Unavailable'
+                    : price === 0
+                      ? 'Free'
+                      : `INR ${(price / 100).toFixed(2)}`}
+                </p>
+                {price !== undefined && price > 0 && (
+                  <>
+                    <p>{instructions}</p>
+                    <p>
+                      Paid reservations expire after 60 minutes or at booking start, whichever is
+                      first. Community Admin must verify actual payment before confirmation.
+                      Payments are non-refundable by default. Rescheduling must keep the same
+                      facility and total price.
+                    </p>
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => setChecked(e.target.checked)}
+                      />
+                      I understand payment verification and the non-refundable policy.
+                    </label>
+                  </>
+                )}
+              </>
+            )}
+            <button type="submit">
+              {busy
+                ? 'Saving…'
+                : mode === 'cancel'
+                  ? 'Confirm cancellation'
+                  : bookingId
+                    ? 'Confirm rescheduling'
+                    : 'Confirm reservation'}
+            </button>
+            <button type="button" onClick={() => setMode('')}>
+              Back
+            </button>
+          </fieldset>
+        </form>
+      )}
+      {error && <p role="status">{error}</p>}
+    </section>
+  );
+}

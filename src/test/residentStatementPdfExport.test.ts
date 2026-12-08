@@ -117,3 +117,8 @@ describe('resident web printable monthly statement', () => {
     }
   });
 });
+
+it('exports gross, refunds and net without reducing original paid allocations twice',()=>{
+ const value=statement();const refund={id:'r',billId:'bill-1',amountMinor:5000,payoutMethod:'cash',payoutAtMs:1792368000000};value.facilityRefundActivity={grossReceivedMinor:190000,facilityRefundsMinor:5000,netCollectionsMinor:185000,refunds:[refund]};value.bills[0].facilityRefunds=[refund];
+ const output=buildResidentStatementPrintHtml(value,makeSession('resident'));expect(output).toContain('Gross collections: INR 1900.00');expect(output).toContain('Exceptional refunds: INR 50.00');expect(output).toContain('Net collections: INR 1850.00');expect(output.match(/Exceptional refund(?: INR|: INR)/g)).toHaveLength(1);expect(value.bills[0].paidAllocationMinor).toBe(190000);expect(value.bills[0].outstandingMinor).toBe(0);
+});

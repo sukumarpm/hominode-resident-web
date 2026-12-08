@@ -1,3 +1,4 @@
+import {facilityActivityText,statementFacilityRefunds} from './facilityBooking';
 import type { TDocumentDefinitions, Content } from 'pdfmake/interfaces';
 import { formatInrMinorUnits, type Session } from './models';
 import type { ResidentBillingStatement } from './residentBillingStatement';
@@ -77,6 +78,8 @@ export function buildResidentStatementPdfDefinition(
     }, layout: 'lightHorizontalLines', margin: [0, 0, 0, 20] },
   ];
 
+  content.push({text:facilityActivityText(statement.facilityRefundActivity)});
+  for(const r of statementFacilityRefunds(statement)) content.push({text:`Exceptional refund INR ${(Number(r.amountMinor)/100).toFixed(2)} · ${r.payoutMethod} · Bill ${r.billId} · ${new Date(Number(r.payoutAtMs)).toISOString()}`});
   if (statement.bills.length === 0) {
     content.push({ text: 'No bills for the selected billing period.', color: '#697c94' });
   }

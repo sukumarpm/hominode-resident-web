@@ -78,9 +78,18 @@ it('opts into the versioned legacy statement response for the trusted resident',
   expect(invokeCall).toHaveBeenCalledWith(RESIDENT_BILLING_STATEMENT_CALLABLE, {
     billingPeriod: '2026-08',
     includeLegacy: true,
+    includeFacilityRefunds: true,
   });
-  expect(invokeCall.mock.calls[0][1]).toEqual({ billingPeriod: '2026-08', includeLegacy: true });
-  expect(Object.keys(invokeCall.mock.calls[0][1])).toEqual(['billingPeriod', 'includeLegacy']);
+  expect(invokeCall.mock.calls[0][1]).toEqual({
+    billingPeriod: '2026-08',
+    includeLegacy: true,
+    includeFacilityRefunds: true,
+  });
+  expect(Object.keys(invokeCall.mock.calls[0][1])).toEqual([
+    'billingPeriod',
+    'includeLegacy',
+    'includeFacilityRefunds',
+  ]);
 });
 
 it('re-resolves current authority for every statement request', async () => {
@@ -290,7 +299,6 @@ it('contains no direct client reads of canonical financial ledger collections', 
   );
 });
 
-
 it.each([42, {}, []])('rejects non-string invoice numbers: %j', async (invoiceNumber) => {
   const payload = validResponse();
   Object.assign(payload.bills[0], { invoiceNumber });
@@ -299,11 +307,22 @@ it.each([42, {}, []])('rejects non-string invoice numbers: %j', async (invoiceNu
   ).rejects.toThrow(RESIDENT_BILLING_STATEMENT_ERROR);
 });
 
-it.each([undefined, null])('preserves legacy statements without an invoice number: %j', async (invoiceNumber) => {
-  const payload = validResponse();
-  Object.assign(payload.bills[0], { sourceVersion: 'legacy_v1', invoiceNumber });
-  const statement = await getResidentBillingV2Statement(session, '2026-08', setup(payload).dependencies);
-  expect(statement.bills[0].sourceVersion).toBe('legacy_v1');
-  expect(statement.bills[0]).not.toHaveProperty('invoiceNumber');
-  expect(statement.summary).toEqual(payload.summary);
+it.each([undefined, null])(
+  'preserves legacy statements without an invoice number: %j',
+  async (invoiceNumber) => {
+    const payload = validResponse();
+    Object.assign(payload.bills[0], { sourceVersion: 'legacy_v1', invoiceNumber });
+    const statement = await getResidentBillingV2Statement(
+      session,
+      '2026-08',
+      setup(payload).dependencies,
+    );
+    expect(statement.bills[0].sourceVersion).toBe('legacy_v1');
+    expect(statement.bills[0]).not.toHaveProperty('invoiceNumber');
+    expect(statement.summary).toEqual(payload.summary);
+  },
+);
+
+it('accepts facility refunds separately from original maintenance allocations',async()=>{
+ const refund={id:'r',billId:'bill-1',amountMinor:5000,payoutMethod:'cash',payoutAtMs:1792368000000};const original=validResponse();const response={...original,facilityRefundActivity:{grossReceivedMinor:3000,facilityRefundsMinor:5000,netCollectionsMinor:-2000,refunds:[refund]},bills:original.bills.map(b=>({...b,facilityRefunds:[refund]}))};const {dependencies}=setup(response);const result=await getResidentBillingV2Statement(session,'2026-08',dependencies);expect(result.facilityRefundActivity?.netCollectionsMinor).toBe(-2000);expect(result.bills[0].paidAllocationMinor).toBe(3000);expect(result.summary.outstandingMinor).toBe(5000);
 });

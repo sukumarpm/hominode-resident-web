@@ -1,3 +1,4 @@
+import { ResidentFacilityBooking } from './ResidentFacilityBooking';
 import { ResidentVehicleActions } from './ResidentVehicleActions';
 import { communityDate } from './residentVisitor';
 import { billDisplayReference } from './billReference';
@@ -1742,12 +1743,8 @@ function RecordDetails({
           View community units
         </Link>
       )}
-      {module === 'facilities' && (
-        <p>
-          For new bookings, use the Resident mobile app. Your existing bookings are available on the
-          Bookings page.
-        </p>
-      )}
+      {module === 'facilities' && <ResidentFacilityBooking session={s} facilityId={row.id} data={d} />}
+      {module === 'bookings' && <ResidentFacilityBooking session={s} bookingId={row.id} data={d} />}
       {module === 'residents' && s.role === 'admin' && <ResidentReview s={s} row={row} />}
       <div className="detail-actions">
         <fieldset disabled={busy}>

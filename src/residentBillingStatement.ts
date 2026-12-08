@@ -1,3 +1,5 @@
+import {facilityRefundActivity,facilityRefundRows} from './facilityBooking';
+import type {Data} from './models';
 import { currentAuthority } from './actions';
 import { call } from './firebase';
 import { type Session } from './models';
@@ -11,6 +13,7 @@ export type ResidentStatementMethod = 'upi' | 'cash' | 'bank_transfer' | 'cheque
 export type ResidentStatementSource = 'billing_v2' | 'legacy_v1';
 
 export interface ResidentBillingStatement {
+  facilityRefundActivity?: ReturnType<typeof facilityRefundActivity>;
   success: true;
   schemaVersion: 1;
   communityId: string;
@@ -32,6 +35,7 @@ export interface ResidentBillingStatementSummary {
 }
 
 export interface ResidentBillingStatementBill {
+  facilityRefunds?: Data[];
   billId: string;
   sourceVersion: ResidentStatementSource;
   /** Genuine official number issued by the backend; absent for legacy bills. */
@@ -179,7 +183,7 @@ function parseBill(value: unknown, requestedPeriod: string): ResidentBillingStat
     'dueDateKey',
     'chargeLines',
     'settlements',
-  ], ['sourceVersion', 'invoiceNumber']);
+  ], ['sourceVersion', 'invoiceNumber', 'facilityRefunds']);
   const sourceVersion = value.sourceVersion ?? 'billing_v2';
   if (typeof sourceVersion !== 'string' || !STATEMENT_SOURCES.includes(sourceVersion as ResidentStatementSource))
     throw new InvalidStatementResponse();
@@ -218,6 +222,7 @@ function parseBill(value: unknown, requestedPeriod: string): ResidentBillingStat
     throw new InvalidStatementResponse();
   }
   return {
+    facilityRefunds: facilityRefundRows(value.facilityRefunds),
     billId: nonEmptyString(value.billId),
     sourceVersion: sourceVersion as ResidentStatementSource,
     ...(value.invoiceNumber === undefined || value.invoiceNumber === null
@@ -250,7 +255,7 @@ function parseStatement(
     'generatedAtMs',
     'summary',
     'bills',
-  ]);
+  ], ['facilityRefundActivity']);
   if (
     value.success !== true ||
     value.schemaVersion !== 1 ||
@@ -314,6 +319,7 @@ function parseStatement(
     residentId: session.uid,
     billingPeriod,
     generatedAtMs,
+    facilityRefundActivity: facilityRefundActivity(value.facilityRefundActivity),
     summary,
     bills,
   };
@@ -350,6 +356,7 @@ export async function getResidentBillingV2Statement(
     const response = await invokeCall(RESIDENT_BILLING_STATEMENT_CALLABLE, {
       billingPeriod,
       includeLegacy: true,
+      includeFacilityRefunds: true,
     });
     return parseStatement(response, authority, billingPeriod);
   } catch {
