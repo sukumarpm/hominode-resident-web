@@ -69,7 +69,15 @@ export function ParkingVehicleAssociation({
           {hasVehicle(slot.data) ? 'Change Vehicle' : 'Associate Vehicle'}
         </button>
         {hasVehicle(slot.data) && (
-          <button disabled={busy} onClick={() => void save(null)}>
+          <button disabled={busy} onClick={() => {
+            if (
+              window.confirm(
+                'Remove vehicle association? The parking slot will remain allocated to your flat.',
+              )
+            ) {
+              void save(null);
+            }
+          }}>
             Remove Association
           </button>
         )}
