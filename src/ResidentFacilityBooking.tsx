@@ -1,3 +1,5 @@
+import { facilityStatus, facilityDate } from './facilityPresentation';
+import { FacilityPayment } from './FacilityPayment';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   collection,
@@ -27,6 +29,7 @@ export function ResidentFacilityBooking({
   onUpdated?: (data: Data) => void;
   onCompleted?: (message: string) => void;
 }) {
+  const [cancelReason, setCancelReason] = useState('');
   const [b, setB] = useState(data),
     [facility, setFacility] = useState<Data>(),
     [mode, setMode] = useState(''),
@@ -80,16 +83,23 @@ export function ResidentFacilityBooking({
     }, 15000);
     return () => clearInterval(timer);
   }, [load]);
-  const expiry = (b.reservationExpiresAt as { toMillis?: () => number })?.toMillis?.();
+  const expiry = (
+    (b.paymentStatus === 'payment_reported' ? b.bookingStartAt : b.reservationExpiresAt) as {
+      toMillis?: () => number;
+    }
+  )?.toMillis?.();
   const expired =
-    b.paymentStatus === 'awaiting_payment' && expiry !== undefined && Date.now() >= expiry;
+    ['awaiting_payment', 'payment_reported'].includes(String(b.paymentStatus)) &&
+    expiry !== undefined &&
+    Date.now() >= expiry;
   const upcoming = bookingIsUpcoming(b, b.bookingTimeZone || session.community?.data.timeZone);
   const eligible =
     bookingId &&
     b.userId === session.uid &&
     !expired &&
     upcoming &&
-    ['pending', 'approved', 'confirmed'].includes(String(b.status));
+    ['pending', 'approved', 'confirmed'].includes(String(b.status)) &&
+    b.cancellationStatus !== 'requested';
   async function open(next: string) {
     if (lock.current) return;
     lock.current = true;
@@ -147,7 +157,8 @@ export function ResidentFacilityBooking({
     setError('');
     try {
       await currentAuthority(session);
-      if (mode === 'cancel') await call('cancelAmenityBooking', { bookingId });
+      if (mode === 'cancel')
+        await call('cancelAmenityBooking', { bookingId, reason: cancelReason.trim() });
       else {
         if (!/^\d{4}-\d\d-\d\d$/.test(date) || !slot || price === undefined)
           throw Error('Choose a valid date and available slot.');
@@ -198,7 +209,9 @@ export function ResidentFacilityBooking({
         // The mutation succeeded; a later read failure must not turn it into a failed action.
         onCompleted?.(
           mode === 'cancel'
-            ? 'Booking cancelled successfully.'
+            ? b.paymentStatus === 'paid' || b.paymentReport
+              ? 'Cancellation request sent to Community Admin.'
+              : 'Booking cancelled successfully.'
             : 'Booking rescheduled successfully.',
         );
         if (!onCompleted) await load();
@@ -218,18 +231,25 @@ export function ResidentFacilityBooking({
             {Number(b.amountMinor ?? Number(b.price || 0) * 100) === 0
               ? 'Free booking'
               : 'Paid booking'}{' '}
-            · Booking: {expired ? 'expired' : String(b.status)} · Payment:{' '}
-            {expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded')}
+            · Booking: {facilityStatus(expired ? 'expired' : b.status)} · Payment:{' '}
+            {facilityStatus(
+              expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded'),
+            )}
           </p>
-          {expiry && <p>Reservation expiry: {new Date(expiry).toLocaleString()} (local time)</p>}
-          <p>
-            Booking amount: INR{' '}
-            {(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2)} · Exceptional
-            refunds: {refund === undefined ? 'Unavailable' : `INR ${(refund / 100).toFixed(2)}`}
-          </p>
+          {expiry && b.paymentStatus === 'awaiting_payment' && (
+            <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>
+          )}
+          {Number(b.amountMinor ?? Number(b.price || 0) * 100) > 0 && (
+            <p>
+              Booking amount: INR{' '}
+              {(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2)} · Exceptional
+              refunds: {refund === undefined ? 'Unavailable' : `INR ${(refund / 100).toFixed(2)}`}
+            </p>
+          )}
           {eligible && !mode && (
             <>
               <button
+                className="primary"
                 disabled={busy}
                 onClick={() => {
                   setMode('cancel');
@@ -238,7 +258,15 @@ export function ResidentFacilityBooking({
               >
                 Cancel booking
               </button>
-              <button disabled={busy} onClick={() => void open('move')}>
+              <button
+                className="primary"
+                disabled={
+                  busy ||
+                  (Number(b.amountMinor ?? Number(b.price || 0) * 100) > 0 &&
+                    b.paymentStatus !== 'paid')
+                }
+                onClick={() => void open('move')}
+              >
                 Reschedule
               </button>
             </>
@@ -251,6 +279,24 @@ export function ResidentFacilityBooking({
           {String(b.paymentMethod || 'Not recorded')}
         </p>
       )}
+      {bookingId &&
+        b.userId===session.uid && Number(b.amountMinor || 0) > 0 &&
+        b.paymentStatus !== 'paid' &&
+        !Boolean(b.paymentReport) && (
+          <FacilityPayment
+            session={session}
+            bookingId={bookingId}
+            canPay={!expired && b.status === 'pending' && b.cancellationStatus !== 'requested'}
+            onReported={() => void load()}
+          />
+        )}
+      {Boolean(b.paymentReport) && (
+        <p>
+          Payment report: {String((b.paymentReport as Data).status)} ·{' '}
+          {String((b.paymentReport as Data).transactionReference)}
+        </p>
+      )}
+      {Boolean(b.cancellationStatus) && <p>Cancellation: {String(b.cancellationStatus)}</p>}
       {!bookingId && !mode && (
         <button disabled={busy} onClick={() => void open('create')}>
           Book facility
@@ -277,16 +323,31 @@ export function ResidentFacilityBooking({
             void submit();
           }}
         >
-          {busy&&<p role="status"><progress aria-label="Processing booking"/> {mode==='cancel'?'Cancelling booking…':'Confirming booking…'}</p>}
+          {busy && (
+            <p role="status">
+              <progress aria-label="Processing booking" />{' '}
+              {mode === 'cancel' ? 'Cancelling booking…' : 'Confirming booking…'}
+            </p>
+          )}
           <fieldset disabled={busy}>
             {mode === 'cancel' ? (
-              <p>
-                {b.paymentStatus === 'paid' ||
-                Boolean(b.facilityTransactionId) ||
-                (b.paymentStatus == null && Number(b.price || 0) > 0)
-                  ? 'Cancel this booking? Payments are non-refundable by default. No automatic refund or credit is issued.'
-                  : 'Cancel this booking and release the reservation?'}
-              </p>
+              <div>
+                <label>
+                  Cancellation reason
+                  <input
+                    required
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                  />
+                </label>
+                <p>
+                  {b.paymentStatus === 'paid' ||
+                  Boolean(b.facilityTransactionId) ||
+                  (b.paymentStatus == null && Number(b.price || 0) > 0)
+                    ? 'Cancel this booking? Payments are non-refundable by default. No automatic refund or credit is issued.'
+                    : 'Cancel this booking and release the reservation?'}
+                </p>
+              </div>
             ) : (
               <>
                 <label>

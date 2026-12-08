@@ -1677,7 +1677,7 @@ function RecordDetails({
         <DetailFields
           visitorZone={module === 'visitors' ? s.community?.data.timeZone ?? null : undefined}
           data={
-            module === 'visitors'
+            module==='bookings'?Object.fromEntries(Object.entries(d).filter(([key])=>['amenityName','bookingDateKey','timeSlot','numberOfPeople','bookingType','subscriptionEndDate','notes','createdAt','cancellationReason'].includes(key))):module === 'visitors'
               ? Object.fromEntries(
                   Object.entries(d).filter(([key]) =>
                     [

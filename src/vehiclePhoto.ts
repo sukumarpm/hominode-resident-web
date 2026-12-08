@@ -14,6 +14,7 @@ export async function uploadVehiclePhoto(
   vehicleId: string,
   file: File,
   signal?: AbortSignal,
+  feature: 'vehicles' | 'facility_payment' | 'facility_refund' = 'vehicles',
 ): Promise<string> {
   if (!extensions[file.type] || file.size < 1 || file.size > 10 * 1024 * 1024)
     throw Error('Choose a JPEG, PNG or WebP photo no larger than 10 MB.');
@@ -24,7 +25,7 @@ export async function uploadVehiclePhoto(
   };
   checkSession();
   const pending = await call<Asset>('prepareStorageImageUpload', {
-    feature: 'vehicles',
+    feature,
     resourceId: vehicleId,
     contentType: file.type,
     size: file.size,
@@ -38,12 +39,12 @@ export async function uploadVehiclePhoto(
     pending.bucket !== bucket ||
     pending.ownerId !== session.uid ||
     pending.communityId !== session.community?.id ||
-    pending.feature !== 'vehicles' ||
+    pending.feature !== feature ||
     pending.resourceId !== vehicleId ||
     pending.contentType !== file.type ||
     pending.size !== file.size ||
     pending.storagePath !==
-      `resident_images/${pending.communityId}/${session.uid}/vehicles/${pending.assetId}.${extensions[file.type]}`
+      `resident_images/${pending.communityId}/${session.uid}/${feature}/${pending.assetId}.${extensions[file.type]}`
   )
     throw Error('Invalid vehicle photo reservation.');
   const task = uploadBytesResumable(ref(firebase().storage, String(pending.storagePath)), file, {
@@ -92,7 +93,7 @@ export async function uploadVehiclePhoto(
       'size',
     ].some((k) => ready[k] !== pending[k]) ||
     ready.storagePath !==
-      `private_images/${ready.communityId}/${session.uid}/vehicles/${ready.assetId}.${extensions[file.type]}` ||
+      `private_images/${ready.communityId}/${session.uid}/${feature}/${ready.assetId}.${extensions[file.type]}` ||
     !/^[0-9]+$/.test(String(ready.generation)) ||
     !/^[0-9a-f]{64}$/.test(String(ready.sha256))
   )

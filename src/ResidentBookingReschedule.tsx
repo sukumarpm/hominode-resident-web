@@ -64,7 +64,7 @@ export function ResidentBookingReschedule({
   const current = (s: string) => date === originalDay && s === booking.timeSlot;
   const available = (s: string) =>
     slots[s]?.available === true &&
-    /^\d/.test(s) &&
+    (Number(booking.amountMinor ?? Number(booking.price || 0) * 100) === 0 || /^\d/.test(s)) &&
     bookingIsUpcoming(
       { bookingDateKey: date, timeSlot: s },
       booking.bookingTimeZone || session.community?.data.timeZone,
@@ -182,7 +182,11 @@ export function ResidentBookingReschedule({
           </button>
         )}
       </div>
-      {busy&&<p role="status"><progress aria-label="Rescheduling booking"/> Rescheduling booking…</p>}
+      {busy && (
+        <p role="status">
+          <progress aria-label="Rescheduling booking" /> Rescheduling booking…
+        </p>
+      )}
       <footer className="resident-reschedule-actions">
         <button type="button" disabled={busy} onClick={onClose}>
           Back

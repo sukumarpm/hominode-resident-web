@@ -30,8 +30,8 @@ const booking = {
   timeSlot: '10:00 AM - 11:00 AM',
   numberOfPeople: 4,
   bookingType: 'daily',
-  status: 'pending',
-  paymentStatus: 'awaiting_payment',
+  status: 'confirmed',
+  paymentStatus: 'paid',
   amountMinor: 25000,
   bookingStartAt: { toMillis: () => Date.now() + 7200000 },
   reservationExpiresAt: { toMillis: () => Date.now() + 3600000 },
@@ -131,9 +131,15 @@ it('cancels and reschedules through trusted callables without changing financial
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={booking} />);
   await waitFor(() => expect(m.get).toHaveBeenCalled());
   fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }));
+  fireEvent.change(screen.getByLabelText('Cancellation reason'), {
+    target: { value: 'Unable to attend' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
   await waitFor(() =>
-    expect(m.call).toHaveBeenCalledWith('cancelAmenityBooking', { bookingId: 'b' }),
+    expect(m.call).toHaveBeenCalledWith('cancelAmenityBooking', {
+      bookingId: 'b',
+      reason: 'Unable to attend',
+    }),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
   await screen.findByLabelText('Booking date (community time)');
@@ -158,7 +164,11 @@ it('cancels and reschedules through trusted callables without changing financial
   );
 });
 it('expired reservations disable changes', async () => {
-  const expired = { ...booking, reservationExpiresAt: { toMillis: () => Date.now() - 1 } };
+  const expired = {
+    ...booking,
+    paymentStatus: 'awaiting_payment',
+    reservationExpiresAt: { toMillis: () => Date.now() - 1 },
+  };
   m.get.mockResolvedValue({ exists: () => true, data: () => expired });
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={expired} />);
   await waitFor(() => expect(m.get).toHaveBeenCalled());
@@ -238,9 +248,14 @@ it('cancellation requires confirmation and reports success to close and refresh 
   await waitFor(() => expect(updated).toHaveBeenCalledWith(booking));
   fireEvent.click(screen.getByRole('button', { name: 'Cancel booking' }));
   expect(m.call).not.toHaveBeenCalledWith('cancelAmenityBooking', expect.anything());
-  expect(screen.getByText('Cancel this booking and release the reservation?')).toBeVisible();
+  expect(screen.getByText(/Cancel this booking.*non-refundable/)).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Cancellation reason'), {
+    target: { value: 'Unable to attend' },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
-  await waitFor(() => expect(completed).toHaveBeenCalledWith('Booking cancelled successfully.'));
+  await waitFor(() =>
+    expect(completed).toHaveBeenCalledWith('Cancellation request sent to Community Admin.'),
+  );
 });
 it('reschedule failures keep the original reservation and prevent duplicate submissions', async () => {
   let reject!: (e: Error) => void;
@@ -299,9 +314,15 @@ it('disables started slots even when availability reports remaining capacity', a
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={booking} />);
   fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
   await screen.findByRole('dialog', { name: 'Reschedule booking' });
-  m.call.mockResolvedValueOnce({ dates: { '2020-01-15': { slots: {
-    '11:00 AM - 12:00 PM': { available: true },
-  } } } });
+  m.call.mockResolvedValueOnce({
+    dates: {
+      '2020-01-15': {
+        slots: {
+          '11:00 AM - 12:00 PM': { available: true },
+        },
+      },
+    },
+  });
   fireEvent.change(screen.getByLabelText('Booking date (community time)'), {
     target: { value: '2020-01-15' },
   });
