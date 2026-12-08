@@ -2,7 +2,7 @@ import { ResidentVehicleActions } from './ResidentVehicleActions';
 import { communityDate } from './residentVisitor';
 import { billDisplayReference } from './billReference';
 import { ResidentApartmentInfo, ResidentProfileDetails } from './ResidentApartment';
-import { ApartmentGallery, ProfilePhoto } from './privateImages';
+import { ApartmentGallery, ProfilePhoto, StorageImage } from './privateImages';
 import { serverTimestamp } from 'firebase/firestore';
 import {
   ArrowRight,
@@ -175,6 +175,37 @@ export function DetailFields({ data, visitorZone }: { data: Data; visitorZone?: 
         ) : null;
       })}
     </dl>
+  );
+}
+function vehicleDisplayFields(data: Data): [string, string][] {
+  return [
+    ['Vehicle type', first(data, ['type', 'vehicleType'])],
+    ['Registration number', first(data, ['plateNumber', 'vehicleNumber', 'registrationNumber'])],
+    ['Color', first(data, ['color', 'vehicleColor', 'colour'])],
+  ];
+}
+function VehiclePhoto({ data }: { data: Data }) {
+  const reference = str(data.photoUrl);
+  return (
+    <div className="private-image-frame">
+      {reference ? (
+        <StorageImage reference={reference} alt={`${titleOf(data)} vehicle photo`}
+          fallback="Vehicle photo unavailable" />
+      ) : <span role="status">No photo attached</span>}
+    </div>
+  );
+}
+function VehicleDetails({ data }: { data: Data }) {
+  return (
+    <>
+      <VehiclePhoto data={data} />
+      <dl className="detail-fields">
+        {vehicleDisplayFields(data).map(([label, value]) => (
+          <div key={label}><dt>{label}</dt><dd>{value || 'Not specified'}</dd></div>
+        ))}
+      </dl>
+      <DetailFields data={{ ...data, vehicleNumber: undefined }} />
+    </>
   );
 }
 export function PaymentRecordFields({
@@ -1216,6 +1247,7 @@ function ScopedModule({
                   disabled={module === 'notifications' && openingNotification !== ''}
                   aria-busy={openingNotification === row.id}
                 >
+                  {module === 'vehicles' && <VehiclePhoto data={row.data} />}
                   <div className="module-card-body">
                     <div className="card-heading">
                       <span className="record-icon">
@@ -1229,7 +1261,9 @@ function ScopedModule({
                       </span>
                       <Pill
                         value={
-                          module === 'visitors' ? visitorPhysicalState(row.data) : status(row.data)
+                          module === 'vehicles'
+                            ? first(row.data, ['type', 'vehicleType'], 'Not specified')
+                            : module === 'visitors' ? visitorPhysicalState(row.data) : status(row.data)
                         }
                       />
                     </div>
@@ -1241,7 +1275,9 @@ function ScopedModule({
                           : titleOf(row.data)}
                     </h3>
                     <p className={module === 'visitors' ? 'resident-visitor-summary' : undefined}>
-                      {module === 'visitors'
+                      {module === 'vehicles'
+                        ? vehicleDisplayFields(row.data).slice(1).map(([label, value]) => `${label}: ${value || 'Not specified'}`).join(' · ')
+                        : module === 'visitors'
                         ? `${visitorAuthorization(row.data)} · ${str(row.data.purpose)}`
                         : row.source === 'residentBillingV2Payment'
                         ? `${formatInrMinorUnits(row.data.amountMinor)} · ${paymentMethodLabel(row.data.method)}`
@@ -1606,7 +1642,7 @@ function RecordDetails({
       className={module === 'payments' ? 'payment-details-dialog' : undefined}
       onClose={onClose}
     >
-      {module !== 'visitors' && <Pill
+      {module !== 'visitors' && module !== 'vehicles' && <Pill
         value={
           module === 'facilities'
               ? d.isAvailable === true
@@ -1623,7 +1659,9 @@ function RecordDetails({
         />
       )}
       {module === 'vehicles' && s.role === 'resident' && <ResidentVehicleActions session={s} row={row} onSaved={onVehicleSaved || onClose}/>}
-      {module === 'facilities' ? (
+      {module === 'vehicles' ? (
+        <VehicleDetails data={d} />
+      ) : module === 'facilities' ? (
         <div className="resident-facility-details">
           <FacilityGallery data={d} />
           <FacilityFields data={d} s={s} />

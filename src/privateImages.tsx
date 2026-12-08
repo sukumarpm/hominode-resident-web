@@ -90,7 +90,8 @@ export async function readPrivateImage(reference: string, session: Session): Pro
     !/^[0-9]+$/.test(str(response.generation)) ||
     asset.size !== size ||
     asset.contentType !== type ||
-    !['apartment', 'profile'].includes(str(asset.feature)) ||
+    !['apartment', 'profile', 'vehicles'].includes(str(asset.feature)) ||
+    (asset.feature === 'vehicles' && asset.ownerId !== session.uid) ||
     ![
       'image/jpeg',
       'image/png',
