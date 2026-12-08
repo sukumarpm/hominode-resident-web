@@ -13,3 +13,26 @@ it('edits owned vehicle fields and refreshes the list',async()=>{const saved=vi.
 it('confirms deletion before writing',async()=>{const saved=vi.fn();render(<MemoryRouter><ResidentVehicleActions session={makeSession()} row={row} onSaved={saved}/></MemoryRouter>);fireEvent.click(screen.getByRole('button',{name:'Delete'}));fireEvent.click(await screen.findByRole('button',{name:'Delete Vehicle'}));await waitFor(()=>expect(saved).toHaveBeenCalledOnce());expect(m.change).toHaveBeenCalledWith(expect.anything(),'v1',null,expect.anything());});
 it('locks associated identity fields and blocks deletion with guidance',async()=>{m.context.mockResolvedValue({row,associated:true});render(<MemoryRouter><ResidentVehicleActions session={makeSession()} row={row} onSaved={vi.fn()}/></MemoryRouter>);fireEvent.click(screen.getByRole('button',{name:'Edit'}));expect(await screen.findByLabelText('Vehicle type')).toBeDisabled();expect(screen.getByLabelText('Vehicle number')).toBeDisabled();expect(screen.getByLabelText('Color')).not.toBeDisabled();fireEvent.click(screen.getByRole('button',{name:'Cancel'}));fireEvent.click(screen.getByRole('button',{name:'Delete'}));expect(await screen.findByRole('button',{name:'Delete Vehicle'})).toBeDisabled();expect(screen.getByRole('link',{name:'My Parking'})).toHaveAttribute('href','/green-valley/parking');expect(m.change).not.toHaveBeenCalled();});
 it('hides all management actions for a household vehicle owned by someone else',()=>{render(<MemoryRouter><ResidentVehicleActions session={makeSession()} row={{...row,data:{...row.data,userId:'other'}}} onSaved={vi.fn()}/></MemoryRouter>);expect(screen.queryByRole('button')).not.toBeInTheDocument();});
+
+it('passes an optional selected photo with the existing vehicle fields',async()=>{
+  render(<MemoryRouter><ResidentVehicleActions session={makeSession()} onSaved={vi.fn()}/></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button',{name:'Add Vehicle'}));
+  fireEvent.change(screen.getByLabelText('Vehicle type'),{target:{value:'Car'}});
+  fireEvent.change(screen.getByLabelText('Vehicle number'),{target:{value:'PHOTO123'}});
+  const photo=new File(['png'],'car.png',{type:'image/png'});
+  fireEvent.change(screen.getByLabelText('Attach photo (optional)'),{target:{files:[photo]}});
+  fireEvent.click(screen.getByRole('button',{name:'Save Vehicle'}));
+  await waitFor(()=>expect(m.create).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({plateNumber:'PHOTO123'}),expect.anything(),photo));
+});
+it('allows retry after a failed photo save',async()=>{
+  m.create.mockRejectedValueOnce(Error('Upload failed'));
+  render(<MemoryRouter><ResidentVehicleActions session={makeSession()} onSaved={vi.fn()}/></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button',{name:'Add Vehicle'}));
+  fireEvent.change(screen.getByLabelText('Vehicle type'),{target:{value:'Car'}});
+  fireEvent.change(screen.getByLabelText('Vehicle number'),{target:{value:'RETRY123'}});
+  fireEvent.click(screen.getByRole('button',{name:'Save Vehicle'}));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Upload failed');
+  expect(screen.getByRole('button',{name:'Save Vehicle'})).not.toBeDisabled();
+  fireEvent.click(screen.getByRole('button',{name:'Save Vehicle'}));
+  await waitFor(()=>expect(m.create).toHaveBeenCalledTimes(2));
+});

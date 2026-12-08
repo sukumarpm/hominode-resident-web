@@ -7,8 +7,10 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  setDoc,
   where,
 } from 'firebase/firestore';
+import { uploadVehiclePhoto } from './vehiclePhoto';
 import { currentAuthority } from './actions';
 import { firebase } from './firebase';
 import { parkingScope, assigned } from './residentParking';
@@ -76,25 +78,39 @@ export async function vehicleManagementContext(s: Session, id: string, signal?: 
     ),
   };
 }
-export async function createResidentVehicle(s: Session, input: VehicleInput, signal?: AbortSignal) {
+export async function createResidentVehicle(
+  s: Session,
+  input: VehicleInput,
+  signal?: AbortSignal,
+  photo?: File,
+) {
   const draft = validateVehicle(input),
     scope = await authority(s, signal);
-  return addDoc(collection(firebase().db, 'vehicles'), {
+  const ref = photo ? doc(collection(firebase().db, 'vehicles')) : null;
+  const photoUrl = photo && ref ? await uploadVehiclePhoto(s, ref.id, photo, signal) : null;
+  if (photo) await authority(s, signal);
+  const data = {
     ...draft,
     userId: s.uid,
     communityId: scope.communityId,
     flatId: scope.flatId,
     buildingId: scope.buildingId,
-    photoUrl: null,
+    photoUrl,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
+  };
+  if (ref) {
+    await setDoc(ref, data);
+    return ref;
+  }
+  return addDoc(collection(firebase().db, 'vehicles'), data);
 }
 export async function changeResidentVehicle(
   s: Session,
   id: string,
   input: VehicleInput | null,
   signal?: AbortSignal,
+  photo?: File,
 ) {
   const draft = input ? validateVehicle(input) : null,
     context = await vehicleManagementContext(s, id, signal);
@@ -106,6 +122,8 @@ export async function changeResidentVehicle(
       draft.plateNumber !== vehicleInput(context.row.data).plateNumber)
   )
     throw Error(associationGuidance);
+  const photoUrl = draft && photo ? await uploadVehiclePhoto(s, id, photo, signal) : undefined;
+  if (photo) await authority(s, signal);
   try {
     await runTransaction(firebase().db, async (transaction) => {
       const ref = doc(firebase().db, 'vehicles', id),
@@ -120,6 +138,7 @@ export async function changeResidentVehicle(
       }
       const before = vehicleInput(data);
       const patch: Record<string, unknown> = {
+        ...(photoUrl ? { photoUrl } : {}),
         name: draft.name,
         color: draft.color,
         updatedAt: serverTimestamp(),

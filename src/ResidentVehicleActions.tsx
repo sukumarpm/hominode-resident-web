@@ -25,7 +25,9 @@ export function ResidentVehicleActions({
     [associated, setAssociated] = useState(false),
     [loading, setLoading] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+    [error, setError] = useState(''),
+    [photo, setPhoto] = useState<File>(),
+    [existingPhoto, setExistingPhoto] = useState(false);
   const lock = useRef(false),
     abort = useRef(new AbortController());
   useEffect(() => {
@@ -38,6 +40,8 @@ export function ResidentVehicleActions({
     if (lock.current) return;
     setMode(next);
     setError('');
+    setPhoto(undefined);
+    setExistingPhoto(!!row?.data.photoUrl);
     setInput(vehicleInput(row?.data));
     if (row) {
       lock.current = true;
@@ -47,6 +51,7 @@ export function ResidentVehicleActions({
         if (!abort.current.signal.aborted) {
           setInput(vehicleInput(c.row.data));
           setAssociated(c.associated);
+          setExistingPhoto(!!c.row.data.photoUrl);
         }
       } catch (e) {
         if (!abort.current.signal.aborted)
@@ -69,8 +74,15 @@ export function ResidentVehicleActions({
           row.id,
           mode === 'delete' ? null : input,
           abort.current.signal,
+          ...(photo && mode !== 'delete' ? [photo] : []),
         );
-      else await createResidentVehicle(session, input, abort.current.signal);
+      else
+        await createResidentVehicle(
+          session,
+          input,
+          abort.current.signal,
+          ...(photo ? [photo] : []),
+        );
       if (!abort.current.signal.aborted) {
         setMode(null);
         onSaved();
@@ -144,10 +156,25 @@ export function ResidentVehicleActions({
                         value={input[field]}
                         list={field === 'type' ? 'resident-vehicle-types' : undefined}
                         disabled={associated && (field === 'type' || field === 'plateNumber')}
-                        onChange={(e) => {setError('');setInput((v) => ({ ...v, [field]: e.target.value }));}}
+                        onChange={(e) => {
+                          setError('');
+                          setInput((v) => ({ ...v, [field]: e.target.value }));
+                        }}
                       />
                     </label>
                   ))}
+                  <label>
+                    Attach photo (optional)
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        setError('');
+                        setPhoto(e.target.files?.[0]);
+                      }}
+                    />
+                  </label>
+                  {existingPhoto && <p>Photo attached. Choose a file to replace it.</p>}
                   <datalist id="resident-vehicle-types">
                     <option value="Car" />
                     <option value="Bike" />
@@ -162,7 +189,7 @@ export function ResidentVehicleActions({
                 </button>
                 <button
                   className="primary"
-                  disabled={busy || !!error || (mode === 'delete' && associated)}
+                  disabled={busy || (mode === 'delete' && associated)}
                   type="submit"
                 >
                   {busy ? 'Saving…' : mode === 'delete' ? 'Delete Vehicle' : 'Save Vehicle'}
