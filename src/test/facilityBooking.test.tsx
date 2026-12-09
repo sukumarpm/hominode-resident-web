@@ -154,7 +154,7 @@ it('cancels and reschedules through trusted callables without changing financial
   expect(screen.getByRole('button', { name: 'Confirm Rescheduling' })).toBeDisabled();
   fireEvent.click(target);
   expect(m.call).not.toHaveBeenCalledWith('rescheduleAmenityBooking', expect.anything());
-  expect(screen.getByText(/Proposed: 2030-01-15/)).toBeVisible();
+  expect(screen.getByText(/Proposed: 15/01/2030/)).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Confirm Rescheduling' }));
   await waitFor(() =>
     expect(m.call).toHaveBeenCalledWith(
