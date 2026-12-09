@@ -1,5 +1,5 @@
 import { ResidentFacilityBooking } from './ResidentFacilityBooking';
-import { facilityDayLabel, facilityPeopleLabel } from './facilityPresentation';
+import { facilityDayLabel, facilityPeopleLabel, facilityTimeSlot } from './facilityPresentation';
 import { ResidentVehicleActions } from './ResidentVehicleActions';
 import { communityDate } from './residentVisitor';
 import { billDisplayReference } from './billReference';
@@ -158,6 +158,7 @@ const details: Record<string, string> = {
 };
 function descriptionValue(key: string, value: unknown) {
   if (key === 'bookingDateKey') return facilityDayLabel(value);
+  if (key === 'timeSlot' && typeof value === 'string') return facilityTimeSlot(value);
   if (key === 'numberOfPeople' && value != null) return facilityPeopleLabel(value);
   if (key === 'amount' || key === 'pricePerDay')
     return typeof value === 'number' ? money(value) : '—';
