@@ -17,15 +17,38 @@ export const facilityStatus = (v: unknown) =>
     bank_transfer: 'Bank transfer',
     cash: 'Cash',
   })[String(v)] || String(v ?? 'Not recorded').replaceAll('_', ' ');
-export const facilityDate = (v: number) =>
-  new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(v),
-  );
-
+const pad = (n: number) => String(n).padStart(2, '0');
+/** DD/MM/YYYY h:mm AM, in the viewer's local time. */
+export const facilityDate = (v: number) => {
+  const d = new Date(v);
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${d.getHours() % 12 || 12}:${pad(d.getMinutes())} ${d.getHours() >= 12 ? 'PM' : 'AM'}`;
+};
 export const facilityDayLabel = (value: unknown): string =>
   String(value ?? '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1');
 
 export const facilityPeopleLabel = (value: unknown): string => {
   const count = Number(value ?? 1);
   return `${count} ${count === 1 ? 'person' : 'people'}`;
+};
+
+const clock = (text: string) => {
+  const m = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i.exec(text.trim());
+  if (!m) return null;
+  const hour = Number(m[1]),
+    minute = Number(m[2] ?? '0'),
+    period = m[3]?.toUpperCase();
+  if (minute > 59 || (period && (hour < 1 || hour > 12)) || (!period && hour > 23)) return null;
+  const h12 = period ? hour : hour % 12 || 12;
+  return `${h12}:${pad(minute)} ${period ?? (hour >= 12 ? 'PM' : 'AM')}`;
+};
+/** "6:00 AM – 7:00 AM". Unrecognised slot labels are returned unchanged. */
+export const facilityTimeSlot = (slot: unknown) => {
+  const raw = String(slot ?? '').trim();
+  const parts = raw.split(/\s*[-–—]\s*/);
+  if (parts.length !== 2) return raw;
+  const hasPeriod = parts.map((p) => /[AP]M$/i.test(p.trim()));
+  if (hasPeriod[0] !== hasPeriod[1]) return raw;
+  const start = clock(parts[0]),
+    end = clock(parts[1]);
+  return start && end ? `${start} – ${end}` : raw;
 };
