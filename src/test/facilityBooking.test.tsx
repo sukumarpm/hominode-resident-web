@@ -284,7 +284,7 @@ it('reschedule failures keep the original reservation and prevent duplicate subm
   reject(Error('Not enough capacity'));
   expect(await screen.findByRole('alert')).toHaveTextContent('Not enough capacity');
   expect(completed).not.toHaveBeenCalled();
-  expect(screen.getByText(/Current: 2030-01-15/)).toBeVisible();
+  expect(screen.getByText(/Current: 15\/01\/2030/)).toBeVisible();
 });
 it('a stale availability response cannot replace the latest date', async () => {
   let oldResolve!: (v: unknown) => void;
