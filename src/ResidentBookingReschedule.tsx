@@ -3,6 +3,7 @@ import { Modal } from './components';
 import { call } from './firebase';
 import { currentAuthority } from './actions';
 import { bookingDateKey, bookingIsUpcoming } from './facilityBooking';
+import { facilityDayLabel, facilityPeopleLabel } from './facilityPresentation';
 import type { Data, Session } from './models';
 export function ResidentBookingReschedule({
   session,
@@ -112,9 +113,9 @@ export function ResidentBookingReschedule({
         <div>
           <h3>{String(facility.name || booking.amenityName || 'Facility')}</h3>
           <p>
-            Current: {originalDay} · {String(booking.timeSlot || '')}
+            Current: {facilityDayLabel(originalDay)} · {String(booking.timeSlot || '')}
           </p>
-          <p>{Number(booking.numberOfPeople || 1)} people</p>
+          <p>{facilityPeopleLabel(booking.numberOfPeople)}</p>
         </div>
         <label>
           Booking date (community time)
@@ -156,7 +157,7 @@ export function ResidentBookingReschedule({
         {slot && (
           <p>
             <strong>
-              Proposed: {date} · {slot}
+              Proposed: {facilityDayLabel(date)} · {slot}
             </strong>
           </p>
         )}
