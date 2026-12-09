@@ -275,11 +275,8 @@ export function ResidentFacilityBooking({
           )}
         </>
       )}
-      {bookingId && Boolean(b.facilityTransactionId) && (
-        <p>
-          Verified receipt: {String(b.facilityTransactionId)} · Method:{' '}
-          {facilityStatus(b.paymentMethod)}
-        </p>
+      {bookingId && b.paymentStatus === 'paid' && Boolean(b.paymentMethod) && (
+        <p>Payment method: {facilityStatus(b.paymentMethod)}</p>
       )}
       {bookingId &&
         b.userId===session.uid && Number(b.amountMinor || 0) > 0 &&
@@ -293,10 +290,16 @@ export function ResidentFacilityBooking({
           />
         )}
       {Boolean(b.paymentReport) && (
-        <p>
-          Payment report: {facilityStatus((b.paymentReport as Data).status)} ·{' '}
-          {String((b.paymentReport as Data).transactionReference)}
-        </p>
+        b.paymentStatus === 'paid' ? (
+          Boolean((b.paymentReport as Data).transactionReference) && (
+            <p>Reported transaction reference: {String((b.paymentReport as Data).transactionReference)}</p>
+          )
+        ) : (
+          <p>
+            Payment report: {facilityStatus((b.paymentReport as Data).status)} ·{' '}
+            {String((b.paymentReport as Data).transactionReference)}
+          </p>
+        )
       )}
       {Boolean(b.cancellationStatus) && <p>Cancellation: {facilityStatus(b.cancellationStatus)}</p>}
       {!bookingId && !mode && (
