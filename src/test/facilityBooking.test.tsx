@@ -127,6 +127,22 @@ it('reviews payable amount, payment instructions and policy before reserving a p
     await screen.findByText(/Reservation awaiting Community Admin verification/),
   ).toBeVisible();
 });
+it('verified payment overrides historical report status without displaying internal receipt IDs', async () => {
+  const paid = {
+    ...booking,
+    paymentMethod: 'upi',
+    facilityTransactionId: 'payment_v2_internal_test_id',
+    paymentReport: { status: 'reported', transactionReference: 'bank-reference' },
+  };
+  m.get.mockResolvedValue({ exists: () => true, data: () => paid });
+  render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={paid} />);
+  expect(await screen.findByText(/Payment: Payment verified/)).toBeVisible();
+  expect(screen.getByText('Payment method: UPI')).toBeVisible();
+  expect(screen.getByText('Reported transaction reference: bank-reference')).toBeVisible();
+  expect(screen.queryByText(/awaiting verification/i)).not.toBeInTheDocument();
+  expect(screen.queryByText(/payment_v2_internal_test_id/)).not.toBeInTheDocument();
+  await waitFor(() => expect(m.rows).toHaveBeenCalled());
+});
 it('cancels and reschedules through trusted callables without changing financial identity', async () => {
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={booking} />);
   await waitFor(() => expect(m.get).toHaveBeenCalled());
