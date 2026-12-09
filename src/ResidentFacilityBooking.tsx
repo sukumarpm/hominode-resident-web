@@ -242,12 +242,14 @@ export function ResidentFacilityBooking({
           {Number(b.amountMinor ?? Number(b.price || 0) * 100) > 0 && (
             <p>
               Booking amount: INR{' '}
-              {(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2)} · Exceptional
-              refunds: {refund === undefined ? 'Unavailable' : `INR ${(refund / 100).toFixed(2)}`}
+              {(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2)}
+              {b.paymentStatus === 'paid' && (
+                <> · Exceptional refunds: {refund === undefined ? 'Unavailable' : `INR ${(refund / 100).toFixed(2)}`}</>
+              )}
             </p>
           )}
           {eligible && !mode && (
-            <>
+            <div className="facility-card-actions">
               <button
                 className="primary"
                 disabled={busy}
@@ -269,14 +271,14 @@ export function ResidentFacilityBooking({
               >
                 Reschedule
               </button>
-            </>
+            </div>
           )}
         </>
       )}
       {bookingId && Boolean(b.facilityTransactionId) && (
         <p>
           Verified receipt: {String(b.facilityTransactionId)} · Method:{' '}
-          {String(b.paymentMethod || 'Not recorded')}
+          {facilityStatus(b.paymentMethod)}
         </p>
       )}
       {bookingId &&
@@ -292,11 +294,11 @@ export function ResidentFacilityBooking({
         )}
       {Boolean(b.paymentReport) && (
         <p>
-          Payment report: {String((b.paymentReport as Data).status)} ·{' '}
+          Payment report: {facilityStatus((b.paymentReport as Data).status)} ·{' '}
           {String((b.paymentReport as Data).transactionReference)}
         </p>
       )}
-      {Boolean(b.cancellationStatus) && <p>Cancellation: {String(b.cancellationStatus)}</p>}
+      {Boolean(b.cancellationStatus) && <p>Cancellation: {facilityStatus(b.cancellationStatus)}</p>}
       {!bookingId && !mode && (
         <button disabled={busy} onClick={() => void open('create')}>
           Book facility
