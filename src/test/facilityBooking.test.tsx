@@ -266,6 +266,12 @@ it('cancellation requires confirmation and reports success to close and refresh 
   expect(m.call).not.toHaveBeenCalledWith('cancelAmenityBooking', expect.anything());
   expect(screen.getByText(/Cancel this booking.*non-refundable/)).toBeVisible();
   fireEvent.change(screen.getByLabelText('Cancellation reason'), {
+    target: { value: '   ' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
+  expect(await screen.findByText('Please enter a cancellation reason.')).toBeVisible();
+  expect(m.call).not.toHaveBeenCalledWith('cancelAmenityBooking', expect.anything());
+  fireEvent.change(screen.getByLabelText('Cancellation reason'), {
     target: { value: 'Unable to attend' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm cancellation' }));
