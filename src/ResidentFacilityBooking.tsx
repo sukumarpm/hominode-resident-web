@@ -93,6 +93,13 @@ export function ResidentFacilityBooking({
     }
   )?.toMillis?.();
   const expired = facilityReservationExpired(b);
+  const countdownActive = (bookingId && b.paymentStatus === 'awaiting_payment' && !expired && typeof expiry === 'number' && Number.isFinite(expiry)) ||
+    Boolean(createdBooking && Number.isFinite(createdBooking.deadline) && Date.now() < createdBooking.deadline);
+  useEffect(() => {
+    if (!countdownActive) return;
+    const timer = setInterval(() => tick(n => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, [countdownActive]);
   const upcoming = bookingIsUpcoming(b, b.bookingTimeZone || session.community?.data.timeZone);
   const eligible =
     bookingId &&
@@ -268,7 +275,7 @@ export function ResidentFacilityBooking({
           )}
           {expired && <p>Reservation expired. The time slot has been released.</p>}
           {!expired && b.paymentStatus === 'payment_reported' && <p>Your slot remains reserved until Admin verification or booking start.</p>}
-          {expiry && b.paymentStatus === 'awaiting_payment' && <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>}
+          {expiry && b.paymentStatus === 'awaiting_payment' && (expired ? <p>Reservation expiry: {facilityDate(expiry)} (local time)</p> : <PaymentCountdown deadline={expiry} />)}
           {b.paymentStatus === 'paid' && <p>Exceptional refunds: {refund === undefined ? 'Unavailable' : `₹${(refund / 100).toFixed(2)}`}</p>}
         </>
       )}
@@ -305,6 +312,7 @@ export function ResidentFacilityBooking({
       {createdBooking && !bookingId && (
         <div>
           <p>Reservation created. Scan the UPI QR code to pay, then report your transaction reference.</p>
+          {Date.now() < createdBooking.deadline ? <PaymentCountdown deadline={createdBooking.deadline} /> : <p>Reservation expired. The time slot has been released.</p>}
           <FacilityPayment session={session} bookingId={createdBooking.id}
             canPay={Date.now() < createdBooking.deadline} expired={Date.now() >= createdBooking.deadline}
             autoPrepare onReported={() => { setCreatedBooking(undefined); setError('Payment reported. Check My Bookings for Admin verification.'); }} />
@@ -485,5 +493,20 @@ export function ResidentFacilityBooking({
       )}
       {error && <p role="status">{error}</p>}
     </section>
+  );
+}
+
+function PaymentCountdown({ deadline }: { deadline: number }) {
+  if (!Number.isFinite(deadline)) return null;
+  const seconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(n => String(n).padStart(2, '0')).join(':');
+  return (
+    <div style={{border: '1px solid #e2c9a5', background: '#fff8ed', color: '#713f12', borderRadius: 12, padding: 16, margin: '12px 0'}}>
+      <strong>Time remaining to pay and report payment</strong>
+      <div role="timer" aria-label="Remaining payment time" style={{fontSize: 30, fontWeight: 700, fontVariantNumeric: 'tabular-nums', textAlign: 'center', margin: '8px 0'}}>{time}</div>
+      <p style={{color: '#713f12'}}>Payment deadline: {facilityDate(deadline)} (local time)</p>
+      <p style={{color: '#991b1b'}}>Your reservation will expire and the slot will be released if payment is not completed and reported before the deadline.</p>
+    </div>
   );
 }
