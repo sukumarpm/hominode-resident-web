@@ -1310,7 +1310,7 @@ function ScopedModule({
                           )}
                     </p>
                     <small>
-                      {module === 'visitors' ? communityDate(row.data.expectedArrival ?? row.data.expectedTime, s.community?.data.timeZone) : dateLabel(
+                      {module === 'visitors' ? communityDate(row.data.expectedArrival ?? row.data.expectedTime, s.community?.data.timeZone) : module === 'bookings' ? [facilityDayLabel(row.data.bookingDateKey) || dateLabel(row.data.date).split(',')[0], facilityTimeSlot(row.data.timeSlot)].filter(Boolean).join(' · ') : dateLabel(
                         row.source === 'residentBillingV2Payment'
                           ? row.data.recordedAt
                           : (row.data.expectedArrival ?? row.data.date ?? row.data.createdAt),
@@ -1689,7 +1689,7 @@ function RecordDetails({
         <DetailFields
           visitorZone={module === 'visitors' ? s.community?.data.timeZone ?? null : undefined}
           data={
-            module==='bookings'?Object.fromEntries(Object.entries(d).filter(([key])=>['amenityName','bookingDateKey','timeSlot','numberOfPeople','bookingType','subscriptionEndDate','notes','createdAt','cancellationReason'].includes(key))):module === 'visitors'
+            module==='bookings'?Object.fromEntries(Object.entries(d).filter(([key])=>['bookingDateKey','timeSlot','numberOfPeople','subscriptionEndDate','notes','createdAt','cancellationReason'].includes(key))):module === 'visitors'
               ? Object.fromEntries(
                   Object.entries(d).filter(([key]) =>
                     [
