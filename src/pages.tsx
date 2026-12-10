@@ -327,7 +327,7 @@ function facilityResidentType(s: Session): FacilityResidentType | null {
 
 function dailyFacilityPrice(value: unknown) {
   const price = nonNegativeFacilityPrice(value);
-  return price == null ? 'Price unavailable' : `${money(price)} / day`;
+  return price == null ? 'Price unavailable' : money(price);
 }
 
 export function facilityPrice(data: Data, s: Session) {
