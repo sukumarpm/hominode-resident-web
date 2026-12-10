@@ -4,7 +4,7 @@ export const facilityPaymentStatus = (booking: Record<string, unknown>, expired:
   const report = booking.paymentReport as { status?: unknown } | undefined;
   if (payment === 'paid') return 'paid';
   if (payment === 'report_rejected' || report?.status === 'rejected') return 'report_rejected';
-  if (report?.status === 'reported' || payment === 'payment_reported') return 'payment_reported';
+  if (report?.status === 'reported' || payment === 'payment_reported') return expired ? 'report_expired' : 'payment_reported';
   if (expired && ['awaiting_payment', 'expired'].includes(payment)) return 'payment_not_reported';
   return payment;
 };
@@ -14,7 +14,7 @@ export const facilityReservationExpired = (booking: Record<string, unknown>, now
   if (status === 'expired') return true;
   if (!['pending', 'approved', 'confirmed'].includes(status)) return false;
   if (!['awaiting_payment', 'payment_reported'].includes(String(booking.paymentStatus))) return false;
-  const raw = (booking.paymentStatus === 'payment_reported' ? booking.bookingStartAt : booking.reservationExpiresAt) as { toMillis?: () => number } | undefined;
+  const raw = booking.reservationExpiresAt as { toMillis?: () => number } | undefined;
   const deadline = raw?.toMillis?.();
   return typeof deadline === 'number' && Number.isFinite(deadline) && deadline <= now;
 };
@@ -35,6 +35,7 @@ export const facilityStatus = (v: unknown) =>
     cancelled: 'Cancelled',
     expired: 'Expired',
     payment_not_reported: 'Not reported',
+    report_expired: 'Reported — not verified before expiry',
     awaiting_payment: 'Awaiting payment',
     payment_reported: 'Payment reported — awaiting Admin verification',
     report_rejected: 'Payment report rejected',
