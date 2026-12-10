@@ -385,15 +385,15 @@ it('classifies deadline expiry without mutating the stored booking', () => {
   expect(facilityBookingStatus(b, now)).toBe('expired');
   expect(facilityBookingStatus({ ...b, status: 'cancelled' }, now)).toBe('cancelled');
   expect(facilityBookingStatus({ ...b, status: 'confirmed', paymentStatus: 'paid' }, now)).toBe('confirmed');
-  expect(facilityBookingStatus({ ...b, paymentStatus: 'payment_reported', bookingStartAt: { toMillis: () => now + 1 } }, now)).toBe('pending');
+  expect(facilityBookingStatus({ ...b, paymentStatus: 'payment_reported', bookingStartAt: { toMillis: () => now + 1 } }, now)).toBe('expired');
   expect(b.status).toBe('pending');
 });
-it('expired booking offers reconciliation but not new payment or modification', async () => {
+it('expired booking prohibits payment reporting and modification', async () => {
   const expired = { ...booking, status: 'pending', paymentStatus: 'awaiting_payment', reservationExpiresAt: { toMillis: () => Date.now() - 1000 } };
   m.get.mockResolvedValue({ exists: () => true, data: () => expired });
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={expired} />);
   expect(await screen.findByText(/Booking: Expired/)).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Report previous payment' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /report payment|report previous payment/i })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Pay', exact: true })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
@@ -401,13 +401,13 @@ it('expired booking offers reconciliation but not new payment or modification', 
 
 it('expired booking with late report preserves independent payment status', async () => {
   const late = { ...booking, status: 'expired', paymentStatus: 'awaiting_payment', paymentReport: { status: 'reported', transactionReference: 'late-reference' } };
-  expect(facilityPaymentStatus(late, true)).toBe('payment_reported');
+  expect(facilityPaymentStatus(late, true)).toBe('report_expired');
   expect(facilityPaymentStatus({ ...late, paymentStatus: 'paid' }, true)).toBe('paid');
   expect(facilityPaymentStatus({ ...late, paymentStatus: 'report_rejected' }, true)).toBe('report_rejected');
   expect(facilityPaymentStatus({ ...late, paymentReport: undefined }, true)).toBe('payment_not_reported');
   m.get.mockResolvedValue({ exists: () => true, data: () => late });
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={late} />);
-  expect(await screen.findByText(/Booking: Expired/)).toHaveTextContent('Payment: Payment reported');
+  expect(await screen.findByText(/Booking: Expired/)).toHaveTextContent('Payment: Reported — not verified before expiry');
   expect(screen.getByText('Reported transaction reference: late-reference')).toBeVisible();
   expect(screen.queryByText(/Payment: Expired/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Report previous payment' })).not.toBeInTheDocument();
