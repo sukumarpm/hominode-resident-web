@@ -1,5 +1,15 @@
 /** Display only: a requested cancellation is not a completed cancellation. */
-export const facilityBookingStatus = (booking: Record<string, unknown>): string => {
+export const facilityReservationExpired = (booking: Record<string, unknown>, now = Date.now()): boolean => {
+  const status = String(booking.status ?? '').trim().toLowerCase();
+  if (status === 'expired') return true;
+  if (!['pending', 'approved', 'confirmed'].includes(status)) return false;
+  if (!['awaiting_payment', 'payment_reported'].includes(String(booking.paymentStatus))) return false;
+  const raw = (booking.paymentStatus === 'payment_reported' ? booking.bookingStartAt : booking.reservationExpiresAt) as { toMillis?: () => number } | undefined;
+  const deadline = raw?.toMillis?.();
+  return typeof deadline === 'number' && Number.isFinite(deadline) && deadline <= now;
+};
+export const facilityBookingStatus = (booking: Record<string, unknown>, now = Date.now()): string => {
+  if (facilityReservationExpired(booking, now)) return 'expired';
   const status = String(booking.status ?? 'pending').trim().toLowerCase();
   return booking.cancellationStatus === 'requested' &&
     ['pending', 'approved', 'confirmed'].includes(status)
