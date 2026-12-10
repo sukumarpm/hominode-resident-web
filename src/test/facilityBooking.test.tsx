@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { ResidentFacilityBooking } from '../ResidentFacilityBooking';
 import { facilityPriceMinor, bookingIsUpcoming, facilityRefundActivity } from '../facilityBooking';
 import { makeSession } from './fixtures';
+import { facilityBookingStatus } from '../facilityPresentation';
 const m = vi.hoisted(() => ({ call: vi.fn(), get: vi.fn(), rows: vi.fn() }));
 vi.mock('../firebase', () => ({ call: m.call, firebase: () => ({ db: {} }) }));
 vi.mock('../actions', () => ({ currentAuthority: async (s: unknown) => s }));
@@ -249,6 +250,17 @@ it('free bookings require no payment policy acknowledgement', async () => {
   expect(await screen.findByText('Free booking confirmed.')).toBeVisible();
 });
 
+it('requested cancellation takes precedence in display without altering the payment', async () => {
+  const requested = { ...booking, cancellationStatus: 'requested' };
+  m.get.mockResolvedValue({ exists: () => true, data: () => requested });
+  expect(facilityBookingStatus(requested)).toBe('cancellation_requested');
+  expect(facilityBookingStatus({ ...requested, status: 'cancelled' })).toBe('cancelled');
+  render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={requested} />);
+  expect(await screen.findByText(/Booking: Cancellation requested/)).toHaveTextContent('Payment: Payment verified');
+  expect(screen.getByText('Awaiting Community Admin confirmation.')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
+});
 it('cancellation requires confirmation and reports success to close and refresh the parent', async () => {
   const completed = vi.fn(),
     updated = vi.fn();
