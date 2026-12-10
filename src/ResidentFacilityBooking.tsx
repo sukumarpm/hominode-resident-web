@@ -84,7 +84,7 @@ export function ResidentFacilityBooking({
     return () => clearInterval(timer);
   }, [load]);
   const expiry = (
-    (b.paymentStatus === 'payment_reported' ? b.bookingStartAt : b.reservationExpiresAt) as {
+    b.reservationExpiresAt as {
       toMillis?: () => number;
     }
   )?.toMillis?.();
@@ -237,9 +237,8 @@ export function ResidentFacilityBooking({
               facilityPaymentStatus(b, expired),
             )}
           </p>
-          {expired && <p>Reservation expired. The time slot has been released.</p>}
-          {expired && facilityPaymentStatus(b, expired) === 'payment_reported' && <p>Payment report awaiting Admin reconciliation. Verification will not restore the reservation.</p>}
-          {expiry && b.paymentStatus === 'awaiting_payment' && (
+          {expired && <p>Reservation expired. The time slot has been released. Please make a new booking. If you already transferred money, contact Community Admin.</p>}
+          {expiry && ['awaiting_payment', 'payment_reported', 'expired'].includes(String(b.paymentStatus)) && (
             <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>
           )}
           {Number(b.amountMinor ?? Number(b.price || 0) * 100) > 0 && (
@@ -283,12 +282,12 @@ export function ResidentFacilityBooking({
       )}
       {bookingId &&
         b.userId===session.uid && Number(b.amountMinor || 0) > 0 &&
-        b.paymentStatus !== 'paid' &&
-        !Boolean(b.paymentReport) && (
+        !expired && b.status === 'pending' && b.paymentStatus === 'awaiting_payment' &&
+        b.cancellationStatus !== 'requested' && !Boolean(b.paymentReport) && (
           <FacilityPayment
             session={session}
             bookingId={bookingId}
-            expired={expired}
+            deadline={expiry}
             canPay={!expired && b.status === 'pending' && b.paymentStatus === 'awaiting_payment' && b.cancellationStatus !== 'requested'}
             onReported={() => void load()}
           />
@@ -298,7 +297,7 @@ export function ResidentFacilityBooking({
           Boolean((b.paymentReport as Data).transactionReference) && (
             <p>Reported transaction reference: {String((b.paymentReport as Data).transactionReference)}</p>
           )
-        ) : expired && facilityPaymentStatus(b, expired) === 'payment_reported' ? (
+        ) : expired && facilityPaymentStatus(b, expired) === 'report_expired' ? (
           <p>Reported transaction reference: {String((b.paymentReport as Data).transactionReference)}</p>
         ) : (
           <p>
@@ -429,8 +428,7 @@ export function ResidentFacilityBooking({
                   <>
                     <p>{instructions}</p>
                     <p>
-                      Paid reservations expire after 60 minutes or at booking start, whichever is
-                      first. Community Admin must verify actual payment before confirmation.
+                      Payment must be reported and verified by Community Admin within 3 hours or before booking start, whichever comes first. Unconfirmed reservations expire and cannot be restored.
                       Payments are non-refundable by default. Rescheduling must keep the same
                       facility and total price.
                     </p>
