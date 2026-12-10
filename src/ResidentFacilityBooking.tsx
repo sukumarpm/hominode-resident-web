@@ -115,6 +115,8 @@ export function ResidentFacilityBooking({
       setFacility(snapshot.data());
       setDate(String(b.bookingDateKey || ''));
       setSlot('');
+      setAvailability(undefined);
+      setAvailabilityError('');
       setChecked(false);
       setMode(next);
       try {
@@ -169,7 +171,8 @@ export function ResidentFacilityBooking({
     return () => { active = false; };
   }, [mode, facilityId, date, people, availabilityKey]);
   const slots = availability?.key === availabilityKey ? availability.slots : undefined;
-  const slotAvailable = (value: string) => slots?.[value]?.available === true;
+  const slotAvailable = (value: string) => slots?.[value]?.available === true &&
+    bookingIsUpcoming({ bookingDateKey: date, timeSlot: value }, session.community?.data.timeZone);
   async function submit() {
     if (lock.current) return;
     if (mode === 'cancel' && !cancelReason.trim()) {
@@ -225,7 +228,7 @@ export function ResidentFacilityBooking({
             setCreatedBooking({id: result.bookingId, amount: Number(result.amountMinor), deadline: Number(result.reservationExpiresAtMs)});
           setError(
             result.paymentStatus === 'awaiting_payment'
-              ? `Reservation awaiting Community Admin verification. Payable INR ${(Number(result.amountMinor) / 100).toFixed(2)}. Payment deadline: ${new Date(Number(result.reservationExpiresAtMs)).toLocaleString()}`
+              ? `Reservation created — awaiting payment. Payable INR ${(Number(result.amountMinor) / 100).toFixed(2)}. Payment deadline: ${new Date(Number(result.reservationExpiresAtMs)).toLocaleString()}`
               : 'Free booking confirmed.',
           );
         }
