@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { ResidentFacilityBooking } from '../ResidentFacilityBooking';
 import { facilityPriceMinor, bookingIsUpcoming, facilityRefundActivity } from '../facilityBooking';
 import { makeSession } from './fixtures';
-import { facilityReservationExpired, facilityBookingStatus } from '../facilityPresentation';
+import { facilityPaymentStatus, facilityReservationExpired, facilityBookingStatus } from '../facilityPresentation';
 const m = vi.hoisted(() => ({ call: vi.fn(), get: vi.fn(), rows: vi.fn() }));
 vi.mock('../firebase', () => ({ call: m.call, firebase: () => ({ db: {} }) }));
 vi.mock('../actions', () => ({ currentAuthority: async (s: unknown) => s }));
@@ -397,4 +397,18 @@ it('expired booking offers reconciliation but not new payment or modification', 
   expect(screen.queryByRole('button', { name: 'Pay', exact: true })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
+});
+
+it('expired booking with late report preserves independent payment status', async () => {
+  const late = { ...booking, status: 'expired', paymentStatus: 'awaiting_payment', paymentReport: { status: 'reported', transactionReference: 'late-reference' } };
+  expect(facilityPaymentStatus(late, true)).toBe('payment_reported');
+  expect(facilityPaymentStatus({ ...late, paymentStatus: 'paid' }, true)).toBe('paid');
+  expect(facilityPaymentStatus({ ...late, paymentStatus: 'report_rejected' }, true)).toBe('report_rejected');
+  expect(facilityPaymentStatus({ ...late, paymentReport: undefined }, true)).toBe('payment_not_reported');
+  m.get.mockResolvedValue({ exists: () => true, data: () => late });
+  render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={late} />);
+  expect(await screen.findByText(/Booking: Expired/)).toHaveTextContent('Payment: Payment reported');
+  expect(screen.getByText('Reported transaction reference: late-reference')).toBeVisible();
+  expect(screen.queryByText(/Payment: Expired/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Report previous payment' })).not.toBeInTheDocument();
 });
