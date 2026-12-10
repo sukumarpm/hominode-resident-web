@@ -256,28 +256,61 @@ export function ResidentFacilityBooking({
     <section aria-label="Facility booking">
       {bookingId && (
         <>
-          <p>
-            {Number(b.amountMinor ?? Number(b.price || 0) * 100) === 0
-              ? 'Free booking'
-              : 'Paid booking'}{' '}
-            · Booking: {facilityStatus(expired ? 'expired' : facilityBookingStatus(b))} · Payment:{' '}
-            {facilityStatus(
-              b.paymentStatus === 'paid' ? 'paid' : expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded'),
-            )}
-          </p>
+          <div style={{background: '#0e4778', color: '#fff', borderRadius: 12, padding: 16, margin: '12px 0'}}>
+            <small>Booking amount</small>
+            <h2 style={{color: '#fff', margin: '4px 0'}}>{Number(b.amountMinor ?? Number(b.price || 0) * 100) === 0 ? 'Free' : `₹${(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2).replace(/\.00$/, '')}`}</h2>
+          </div>
+          <h3>Payment status</h3>
+          <p>{facilityStatus(b.paymentStatus === 'paid' ? 'paid' : (b.paymentReport as Data | undefined)?.status === 'rejected' || b.paymentStatus === 'report_rejected' ? 'report_rejected' : (b.paymentReport as Data | undefined)?.status === 'reported' ? 'payment_reported' : expired && b.paymentStatus === 'awaiting_payment' ? 'Not reported' : b.paymentStatus)}</p>
           {expired && <p>Reservation expired. The time slot has been released.</p>}
-          {expiry && b.paymentStatus === 'awaiting_payment' && (
-            <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>
-          )}
-          {Number(b.amountMinor ?? Number(b.price || 0) * 100) > 0 && (
-            <p>
-              Booking amount: INR{' '}
-              {(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2)}
-              {b.paymentStatus === 'paid' && (
-                <> · Exceptional refunds: {refund === undefined ? 'Unavailable' : `INR ${(refund / 100).toFixed(2)}`}</>
-              )}
-            </p>
-          )}
+          {!expired && b.paymentStatus === 'payment_reported' && <p>Your slot remains reserved until Admin verification or booking start.</p>}
+          {expiry && b.paymentStatus === 'awaiting_payment' && <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>}
+          {b.paymentStatus === 'paid' && <p>Exceptional refunds: {refund === undefined ? 'Unavailable' : `₹${(refund / 100).toFixed(2)}`}</p>}
+        </>
+      )}
+      {bookingId && b.paymentStatus === 'paid' && Boolean(b.paymentMethod) && (
+        <p>Payment method: {facilityStatus(b.paymentMethod)}</p>
+      )}
+      {bookingId &&
+        b.userId===session.uid && Number(b.amountMinor || 0) > 0 &&
+        b.paymentStatus !== 'paid' &&
+        !Boolean(b.paymentReport) && (
+          <FacilityPayment
+            session={session}
+            bookingId={bookingId}
+            expired={expired}
+            canPay={!expired && b.status === 'pending' && b.paymentStatus === 'awaiting_payment' && b.cancellationStatus !== 'requested'}
+            onReported={() => void load()}
+          />
+        )}
+      {Boolean(b.paymentReport) && (
+        b.paymentStatus === 'paid' ? (
+          Boolean((b.paymentReport as Data).transactionReference) && (
+            <p>Reported transaction reference: {String((b.paymentReport as Data).transactionReference)}</p>
+          )
+        ) : (
+          <p>
+            <strong>Transaction reference</strong><br />
+            {String((b.paymentReport as Data).transactionReference ?? 'Not provided')}
+          </p>
+        )
+      )}
+      {facilityBookingStatus(b) === 'cancellation_requested' ? (
+        <p>Awaiting Community Admin confirmation.</p>
+      ) : Boolean(b.cancellationStatus) && <p>Cancellation: {facilityStatus(b.cancellationStatus)}</p>}
+      {createdBooking && !bookingId && (
+        <div>
+          <p>Reservation created. Scan the UPI QR code to pay, then report your transaction reference.</p>
+          <FacilityPayment session={session} bookingId={createdBooking.id}
+            canPay={Date.now() < createdBooking.deadline} expired={Date.now() >= createdBooking.deadline}
+            autoPrepare onReported={() => { setCreatedBooking(undefined); setError('Payment reported. Check My Bookings for Admin verification.'); }} />
+        </div>
+      )}
+      {!bookingId && !mode && !createdBooking && (
+        <button disabled={busy} onClick={() => void open('create')}>
+          Book facility
+        </button>
+      )}
           {eligible && !mode && (
             <div className="facility-card-actions">
               <button
@@ -303,51 +336,6 @@ export function ResidentFacilityBooking({
               </button>
             </div>
           )}
-        </>
-      )}
-      {bookingId && b.paymentStatus === 'paid' && Boolean(b.paymentMethod) && (
-        <p>Payment method: {facilityStatus(b.paymentMethod)}</p>
-      )}
-      {bookingId &&
-        b.userId===session.uid && Number(b.amountMinor || 0) > 0 &&
-        b.paymentStatus !== 'paid' &&
-        !Boolean(b.paymentReport) && (
-          <FacilityPayment
-            session={session}
-            bookingId={bookingId}
-            expired={expired}
-            canPay={!expired && b.status === 'pending' && b.paymentStatus === 'awaiting_payment' && b.cancellationStatus !== 'requested'}
-            onReported={() => void load()}
-          />
-        )}
-      {Boolean(b.paymentReport) && (
-        b.paymentStatus === 'paid' ? (
-          Boolean((b.paymentReport as Data).transactionReference) && (
-            <p>Reported transaction reference: {String((b.paymentReport as Data).transactionReference)}</p>
-          )
-        ) : (
-          <p>
-            Payment report: {facilityStatus((b.paymentReport as Data).status)} ·{' '}
-            {String((b.paymentReport as Data).transactionReference)}
-          </p>
-        )
-      )}
-      {facilityBookingStatus(b) === 'cancellation_requested' ? (
-        <p>Awaiting Community Admin confirmation.</p>
-      ) : Boolean(b.cancellationStatus) && <p>Cancellation: {facilityStatus(b.cancellationStatus)}</p>}
-      {createdBooking && !bookingId && (
-        <div>
-          <p>Reservation created. Scan the UPI QR code to pay, then report your transaction reference.</p>
-          <FacilityPayment session={session} bookingId={createdBooking.id}
-            canPay={Date.now() < createdBooking.deadline} expired={Date.now() >= createdBooking.deadline}
-            autoPrepare onReported={() => { setCreatedBooking(undefined); setError('Payment reported. Check My Bookings for Admin verification.'); }} />
-        </div>
-      )}
-      {!bookingId && !mode && !createdBooking && (
-        <button disabled={busy} onClick={() => void open('create')}>
-          Book facility
-        </button>
-      )}
       {mode === 'move' && facility && bookingId && (
         <ResidentBookingReschedule
           session={session}
