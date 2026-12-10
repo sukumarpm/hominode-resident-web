@@ -1,4 +1,4 @@
-import { facilityStatus, facilityDate } from './facilityPresentation';
+import { facilityBookingStatus, facilityStatus, facilityDate } from './facilityPresentation';
 import { FacilityPayment } from './FacilityPayment';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -235,7 +235,7 @@ export function ResidentFacilityBooking({
             {Number(b.amountMinor ?? Number(b.price || 0) * 100) === 0
               ? 'Free booking'
               : 'Paid booking'}{' '}
-            · Booking: {facilityStatus(expired ? 'expired' : b.status)} · Payment:{' '}
+            · Booking: {facilityStatus(expired ? 'expired' : facilityBookingStatus(b))} · Payment:{' '}
             {facilityStatus(
               expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded'),
             )}
@@ -305,7 +305,9 @@ export function ResidentFacilityBooking({
           </p>
         )
       )}
-      {Boolean(b.cancellationStatus) && <p>Cancellation: {facilityStatus(b.cancellationStatus)}</p>}
+      {facilityBookingStatus(b) === 'cancellation_requested' ? (
+        <p>Awaiting Community Admin confirmation.</p>
+      ) : Boolean(b.cancellationStatus) && <p>Cancellation: {facilityStatus(b.cancellationStatus)}</p>}
       {!bookingId && !mode && (
         <button disabled={busy} onClick={() => void open('create')}>
           Book facility
