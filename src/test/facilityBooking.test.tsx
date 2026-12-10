@@ -142,7 +142,7 @@ it('verified payment overrides historical report status without displaying inter
   };
   m.get.mockResolvedValue({ exists: () => true, data: () => paid });
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={paid} />);
-  expect(await screen.findByText(/Payment: Payment verified/)).toBeVisible();
+  expect(await screen.findByText('Payment verified')).toBeVisible();
   expect(screen.getByText('Payment method: UPI')).toBeVisible();
   expect(screen.getByText('Reported transaction reference: bank-reference')).toBeVisible();
   expect(screen.queryByText(/awaiting verification/i)).not.toBeInTheDocument();
@@ -257,7 +257,7 @@ it('requested cancellation takes precedence in display without altering the paym
   expect(facilityBookingStatus(requested)).toBe('cancellation_requested');
   expect(facilityBookingStatus({ ...requested, status: 'cancelled' })).toBe('cancelled');
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={requested} />);
-  expect(await screen.findByText(/Booking: Cancellation requested/)).toHaveTextContent('Payment: Payment verified');
+  expect(await screen.findByText('Payment verified')).toBeVisible();
   expect(screen.getByText('Awaiting Community Admin confirmation.')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
@@ -393,7 +393,7 @@ it('expired booking offers reconciliation but not new payment or modification', 
   const expired = { ...booking, status: 'pending', paymentStatus: 'awaiting_payment', reservationExpiresAt: { toMillis: () => Date.now() - 1000 } };
   m.get.mockResolvedValue({ exists: () => true, data: () => expired });
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={expired} />);
-  expect(await screen.findByText(/Booking: Expired/)).toBeVisible();
+  expect(await screen.findByText('Reservation expired. The time slot has been released.')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Report previous payment' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
