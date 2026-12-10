@@ -1,4 +1,4 @@
-import { facilityBookingStatus, facilityStatus, facilityDate } from './facilityPresentation';
+import { facilityReservationExpired, facilityBookingStatus, facilityStatus, facilityDate } from './facilityPresentation';
 import { FacilityPayment } from './FacilityPayment';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -88,10 +88,7 @@ export function ResidentFacilityBooking({
       toMillis?: () => number;
     }
   )?.toMillis?.();
-  const expired =
-    ['awaiting_payment', 'payment_reported'].includes(String(b.paymentStatus)) &&
-    expiry !== undefined &&
-    Date.now() >= expiry;
+  const expired = facilityReservationExpired(b);
   const upcoming = bookingIsUpcoming(b, b.bookingTimeZone || session.community?.data.timeZone);
   const eligible =
     bookingId &&
@@ -237,9 +234,10 @@ export function ResidentFacilityBooking({
               : 'Paid booking'}{' '}
             · Booking: {facilityStatus(expired ? 'expired' : facilityBookingStatus(b))} · Payment:{' '}
             {facilityStatus(
-              expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded'),
+              b.paymentStatus === 'paid' ? 'paid' : expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded'),
             )}
           </p>
+          {expired && <p>Reservation expired. The time slot has been released.</p>}
           {expiry && b.paymentStatus === 'awaiting_payment' && (
             <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>
           )}
@@ -289,7 +287,8 @@ export function ResidentFacilityBooking({
           <FacilityPayment
             session={session}
             bookingId={bookingId}
-            canPay={!expired && b.status === 'pending' && b.cancellationStatus !== 'requested'}
+            expired={expired}
+            canPay={!expired && b.status === 'pending' && b.paymentStatus === 'awaiting_payment' && b.cancellationStatus !== 'requested'}
             onReported={() => void load()}
           />
         )}
