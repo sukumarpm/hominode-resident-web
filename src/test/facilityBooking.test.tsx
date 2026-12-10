@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { ResidentFacilityBooking } from '../ResidentFacilityBooking';
 import { facilityPriceMinor, bookingIsUpcoming, facilityRefundActivity } from '../facilityBooking';
 import { makeSession } from './fixtures';
-import { facilityBookingStatus } from '../facilityPresentation';
+import { facilityReservationExpired, facilityBookingStatus } from '../facilityPresentation';
 const m = vi.hoisted(() => ({ call: vi.fn(), get: vi.fn(), rows: vi.fn() }));
 vi.mock('../firebase', () => ({ call: m.call, firebase: () => ({ db: {} }) }));
 vi.mock('../actions', () => ({ currentAuthority: async (s: unknown) => s }));
@@ -376,4 +376,25 @@ it('disables started slots even when availability reports remaining capacity', a
   expect(screen.getByRole('button', { name: /11:00 AM - 12:00 PM Unavailable/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Confirm Rescheduling' })).toBeDisabled();
   expect(m.call).not.toHaveBeenCalledWith('rescheduleAmenityBooking', expect.anything());
+});
+
+it('classifies deadline expiry without mutating the stored booking', () => {
+  const now = 1000;
+  const b = { ...booking, status: 'pending', paymentStatus: 'awaiting_payment', reservationExpiresAt: { toMillis: () => now } };
+  expect(facilityReservationExpired(b, now - 1)).toBe(false);
+  expect(facilityBookingStatus(b, now)).toBe('expired');
+  expect(facilityBookingStatus({ ...b, status: 'cancelled' }, now)).toBe('cancelled');
+  expect(facilityBookingStatus({ ...b, status: 'confirmed', paymentStatus: 'paid' }, now)).toBe('confirmed');
+  expect(facilityBookingStatus({ ...b, paymentStatus: 'payment_reported', bookingStartAt: { toMillis: () => now + 1 } }, now)).toBe('pending');
+  expect(b.status).toBe('pending');
+});
+it('expired booking offers reconciliation but not new payment or modification', async () => {
+  const expired = { ...booking, status: 'pending', paymentStatus: 'awaiting_payment', reservationExpiresAt: { toMillis: () => Date.now() - 1000 } };
+  m.get.mockResolvedValue({ exists: () => true, data: () => expired });
+  render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={expired} />);
+  expect(await screen.findByText(/Booking: Expired/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Report previous payment' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Pay', exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
 });
