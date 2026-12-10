@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { Modal } from './components';
 import { call } from './firebase';
@@ -11,12 +11,14 @@ export function FacilityPayment({
   canPay,
   expired = false,
   onReported,
+  autoPrepare = false,
 }: {
   session: Session;
   bookingId: string;
   canPay: boolean;
   expired?: boolean;
   onReported: () => void;
+  autoPrepare?: boolean;
 }) {
   const [method,setMethod]=useState('upi');
   const [open, setOpen] = useState(false),
@@ -42,6 +44,13 @@ export function FacilityPayment({
       setBusy(false);
     }
   }
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoPrepare && canPay && !expired && !autoStarted.current) {
+      autoStarted.current = true;
+      void prepare();
+    }
+  }, [autoPrepare, canPay, expired]);
   async function report() {
     if (lock.current) return;
     lock.current = true;
@@ -94,13 +103,11 @@ export function FacilityPayment({
           {prepared && canPay && !expired && (
             <>
               <p>
-                Payable: INR {(Number(prepared.amountMinor) / 100).toFixed(2)} ·{' '}
+                Payable: ₹{(Number(prepared.amountMinor) / 100).toFixed(2).replace(/\.00$/, '')} ·{' '}
                 {String(prepared.payeeName)} · {String(prepared.vpa)}
               </p>
               <p>Payment reference: {String(prepared.paymentReference)}</p>
-              <a className="primary" aria-disabled={busy} onClick={e=>{if(busy)e.preventDefault();}} href={String(prepared.paymentUri)}>
-                Open UPI app
-              </a>
+              <p>Scan this QR code using a UPI app on your mobile phone.</p>
               <QRCodeSVG value={String(prepared.paymentUri)} size={220} />
               <button onClick={() => void navigator.clipboard.writeText(String(prepared.vpa))}>
                 Copy community UPI ID
