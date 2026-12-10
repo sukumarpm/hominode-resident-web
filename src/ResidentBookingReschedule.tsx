@@ -51,9 +51,9 @@ export function ResidentBookingReschedule({
         if (!day?.slots) throw Error('Availability could not be verified. Please retry.');
         setSlots(day.slots);
       })
-      .catch((e) => {
+      .catch(() => {
         if (id === request.current)
-          setError(e instanceof Error ? e.message : 'Unable to check availability.');
+          setError('Unable to check slot availability. Please retry.');
       })
       .finally(() => {
         if (id === request.current) setLoading(false);
@@ -144,7 +144,9 @@ export function ResidentBookingReschedule({
                     ? 'Current reservation'
                     : loading
                       ? 'Checking…'
-                      : slot === s
+                      : typeof slots[s]?.available !== 'boolean'
+                        ? 'Not verified'
+                        : slot === s
                         ? 'Selected'
                         : available(s)
                           ? 'Available'
