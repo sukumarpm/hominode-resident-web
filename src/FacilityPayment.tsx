@@ -9,13 +9,13 @@ export function FacilityPayment({
   session,
   bookingId,
   canPay,
-  expired = false,
+  deadline,
   onReported,
 }: {
   session: Session;
   bookingId: string;
   canPay: boolean;
-  expired?: boolean;
+  deadline?: number;
   onReported: () => void;
 }) {
   const [method,setMethod]=useState('upi');
@@ -27,8 +27,9 @@ export function FacilityPayment({
     [error, setError] = useState('');
   const lock = useRef(false),
     asset = useRef<string | undefined>(undefined);
+  const deadlinePassed = () => deadline !== undefined && Date.now() >= deadline;
   async function prepare() {
-    if (lock.current || !canPay || expired) return;
+    if (lock.current || !canPay || deadlinePassed()) return;
     lock.current = true;
     setBusy(true);
     setOpen(true);
@@ -43,16 +44,18 @@ export function FacilityPayment({
     }
   }
   async function report() {
-    if (lock.current) return;
+    if (lock.current || !canPay || deadlinePassed()) return;
     lock.current = true;
     setBusy(true);
     setError('');
     try {
       await currentAuthority(session);
+      if (deadlinePassed()) throw Error('Reservation expired. Make a new booking.');
       if (proof && !asset.current)
         asset.current = (
           await uploadVehiclePhoto(session, bookingId, proof, undefined, 'facility_payment')
         ).slice('hominode-image:'.length);
+      if (deadlinePassed()) throw Error('Reservation expired. Make a new booking.');
       await call('reportFacilityPayment', {
         bookingId,
         transactionReference: reference.trim(),
@@ -68,20 +71,20 @@ export function FacilityPayment({
       setBusy(false);
     }
   }
+  if (!canPay || deadlinePassed()) return null;
   return (
     <div>
-      {canPay && !expired && (
+      {canPay && !deadlinePassed() && (
         <button className="primary" disabled={busy} onClick={() => void prepare()}>
           Pay
         </button>
       )}
-      {expired && <p>Already transferred money? Report it for Admin reconciliation.</p>}
       <button disabled={busy} onClick={() => setOpen(true)}>
-        {expired ? 'Report previous payment' : 'I Have Paid — Report payment'}
+        I Have Paid — Report payment
       </button>
       {open && (
         <Modal
-          title={expired ? "Report previous payment" : "Facility payment"}
+          title="Facility payment"
           onClose={() => {
             if (!lock.current) setOpen(false);
           }}
@@ -91,14 +94,14 @@ export function FacilityPayment({
           }}
         >
           {busy && <progress aria-label="Processing payment" />}
-          {prepared && canPay && !expired && (
+          {prepared && canPay && !deadlinePassed() && (
             <>
               <p>
                 Payable: INR {(Number(prepared.amountMinor) / 100).toFixed(2)} ·{' '}
                 {String(prepared.payeeName)} · {String(prepared.vpa)}
               </p>
               <p>Payment reference: {String(prepared.paymentReference)}</p>
-              <a className="primary" aria-disabled={busy} onClick={e=>{if(busy)e.preventDefault();}} href={String(prepared.paymentUri)}>
+              <a className="primary" aria-disabled={busy} onClick={e=>{if(busy || deadlinePassed())e.preventDefault();}} href={String(prepared.paymentUri)}>
                 Open UPI app
               </a>
               <QRCodeSVG value={String(prepared.paymentUri)} size={220} />
@@ -107,7 +110,7 @@ export function FacilityPayment({
               </button>
             </>
           )}
-          <p>{expired ? 'Only report money already transferred. Community Admin must reconcile the payment. This will not restore your reservation.' : 'Payments are non-refundable by default. Community Admin must verify actual receipt. Reporting before the payment deadline retains the reservation until booking start. Late reports do not restore capacity.'}</p>
+          <p>Payment must be reported and verified by Community Admin before the reservation expires. If already expired, do not pay; contact Community Admin if money was transferred.</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
