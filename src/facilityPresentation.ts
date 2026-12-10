@@ -1,3 +1,13 @@
+/** Payment evidence remains independent of reservation expiration. */
+export const facilityPaymentStatus = (booking: Record<string, unknown>, expired: boolean): string => {
+  const payment = String(booking.paymentStatus ?? 'Not recorded');
+  const report = booking.paymentReport as { status?: unknown } | undefined;
+  if (payment === 'paid') return 'paid';
+  if (payment === 'report_rejected' || report?.status === 'rejected') return 'report_rejected';
+  if (report?.status === 'reported' || payment === 'payment_reported') return 'payment_reported';
+  if (expired && ['awaiting_payment', 'expired'].includes(payment)) return 'payment_not_reported';
+  return payment;
+};
 /** Display only: a requested cancellation is not a completed cancellation. */
 export const facilityReservationExpired = (booking: Record<string, unknown>, now = Date.now()): boolean => {
   const status = String(booking.status ?? '').trim().toLowerCase();
@@ -24,6 +34,7 @@ export const facilityStatus = (v: unknown) =>
     approved: 'Approved',
     cancelled: 'Cancelled',
     expired: 'Expired',
+    payment_not_reported: 'Not reported',
     awaiting_payment: 'Awaiting payment',
     payment_reported: 'Payment reported — awaiting Admin verification',
     report_rejected: 'Payment report rejected',
