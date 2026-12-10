@@ -394,7 +394,7 @@ it('expired booking offers reconciliation but not new payment or modification', 
   render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={expired} />);
   expect(await screen.findByText(/Booking: Expired/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Report previous payment' })).toBeVisible();
-  expect(screen.queryByRole('button', { name: 'Pay', exact: true })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Pay' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Reschedule' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument();
 });
