@@ -9,11 +9,13 @@ export function FacilityPayment({
   session,
   bookingId,
   canPay,
+  expired = false,
   onReported,
 }: {
   session: Session;
   bookingId: string;
   canPay: boolean;
+  expired?: boolean;
   onReported: () => void;
 }) {
   const [method,setMethod]=useState('upi');
@@ -26,7 +28,7 @@ export function FacilityPayment({
   const lock = useRef(false),
     asset = useRef<string | undefined>(undefined);
   async function prepare() {
-    if (lock.current) return;
+    if (lock.current || !canPay || expired) return;
     lock.current = true;
     setBusy(true);
     setOpen(true);
@@ -68,17 +70,18 @@ export function FacilityPayment({
   }
   return (
     <div>
-      {canPay && (
+      {canPay && !expired && (
         <button className="primary" disabled={busy} onClick={() => void prepare()}>
           Pay
         </button>
       )}
+      {expired && <p>Already transferred money? Report it for Admin reconciliation.</p>}
       <button disabled={busy} onClick={() => setOpen(true)}>
-        I Have Paid — Report payment
+        {expired ? 'Report previous payment' : 'I Have Paid — Report payment'}
       </button>
       {open && (
         <Modal
-          title="Facility payment"
+          title={expired ? "Report previous payment" : "Facility payment"}
           onClose={() => {
             if (!lock.current) setOpen(false);
           }}
@@ -88,7 +91,7 @@ export function FacilityPayment({
           }}
         >
           {busy && <progress aria-label="Processing payment" />}
-          {prepared && (
+          {prepared && canPay && !expired && (
             <>
               <p>
                 Payable: INR {(Number(prepared.amountMinor) / 100).toFixed(2)} ·{' '}
@@ -104,11 +107,7 @@ export function FacilityPayment({
               </button>
             </>
           )}
-          <p>
-            Payments are non-refundable by default. Community Admin must verify actual receipt.
-            Reporting before the payment deadline retains the reservation until booking start. Late
-            reports do not restore capacity.
-          </p>
+          <p>{expired ? 'Only report money already transferred. Community Admin must reconcile the payment. This will not restore your reservation.' : 'Payments are non-refundable by default. Community Admin must verify actual receipt. Reporting before the payment deadline retains the reservation until booking start. Late reports do not restore capacity.'}</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
