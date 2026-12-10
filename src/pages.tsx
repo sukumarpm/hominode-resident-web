@@ -876,6 +876,12 @@ function ScopedModule({
   const showCards =
     s.role === 'resident' ||
     ['facilities', 'notices', 'events', 'community', 'buildings'].includes(module);
+  const [, refreshBookingClock] = useState(0);
+  useEffect(() => {
+    if (module !== 'bookings') return;
+    const timer = setInterval(() => refreshBookingClock(n => n + 1), 15000);
+    return () => clearInterval(timer);
+  }, [module]);
   const rowStatus = (data: Data) => module === 'bookings' ? facilityBookingStatus(data) : status(data);
   const rows = resource.rows.filter(
     (r) =>
@@ -922,7 +928,7 @@ function ScopedModule({
 
   const selected = resource.rows.find((r) => r.id === params.get('record'));
   const create = params.get('create') === '1' && canCreate(s, module);
-  const statuses = [...new Set(resource.rows.map((r) => rowStatus(r.data)).filter(Boolean))];
+  const statuses = [...new Set([...resource.rows.map((r) => rowStatus(r.data)).filter(Boolean), ...(module === 'bookings' ? ['expired'] : [])])];
   const pageCount = Math.max(1, Math.ceil(rows.length / 12));
   const currentPage = Math.min(page, pageCount - 1);
   function close() {
@@ -1192,7 +1198,7 @@ function ScopedModule({
               : resource.error
                 ? '—'
                 : resource.rows.filter((r) =>
-                    ['pending', 'expected', 'open'].includes(status(r.data)),
+                    ['pending', 'expected', 'open'].includes(rowStatus(r.data)),
                   ).length}
           </strong>{' '}
           Awaiting action
@@ -1228,7 +1234,7 @@ function ScopedModule({
               <option value="all">All statuses</option>
               {statuses.map((v) => (
                 <option key={v} value={v}>
-                  {module === 'bookings' && v === 'cancellation_requested' ? 'Cancellation requested' : v}
+                  {module === 'bookings' && v === 'cancellation_requested' ? 'Cancellation requested' : module === 'bookings' && v === 'expired' ? 'Expired' : v}
                 </option>
               ))}
             </select>
