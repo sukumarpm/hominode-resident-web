@@ -152,6 +152,10 @@ export function ResidentFacilityBooking({
   }
   async function submit() {
     if (lock.current) return;
+    if (mode === 'cancel' && !cancelReason.trim()) {
+      setError('Please enter a cancellation reason.');
+      return;
+    }
     lock.current = true;
     setBusy(true);
     setError('');
