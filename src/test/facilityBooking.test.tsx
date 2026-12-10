@@ -110,12 +110,13 @@ it('reviews payable amount, payment instructions and policy before reserving a p
   await screen.findByLabelText('Booking date (community time)');
   expect(screen.getByText(/Community Direct UPI/)).toHaveTextContent('community@upi');
   expect(screen.getByText(/Payments are non-refundable/)).toBeVisible();
+  expect(screen.getByText(/within 3 hours/)).toBeVisible();
+  expect(screen.queryByLabelText('Booking type')).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Booking date (community time)'), {
     target: { value: '2030-01-15' },
   });
-  fireEvent.change(screen.getByLabelText('Time slot'), {
-    target: { value: '10:00 AM - 11:00 AM' },
-  });
+  fireEvent.click(await screen.findByRole('button', { name: /10:00 AM - 11:00 AM Available/ }));
+  expect(screen.getByRole('button', { name: /12:00 PM - 1:00 PM Unavailable/ })).toBeDisabled();
   fireEvent.click(screen.getByRole('checkbox'));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
   await waitFor(() =>
@@ -200,9 +201,7 @@ it('unavailable slots and trusted callable failures are surfaced without losing 
   fireEvent.change(screen.getByLabelText('Booking date (community time)'), {
     target: { value: '2030-01-15' },
   });
-  fireEvent.change(screen.getByLabelText('Time slot'), {
-    target: { value: '10:00 AM - 11:00 AM' },
-  });
+  fireEvent.click(await screen.findByRole('button', { name: /10:00 AM - 11:00 AM Available/ }));
   fireEvent.click(screen.getByRole('checkbox'));
   m.call.mockResolvedValueOnce({ dates: {} });
   fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
@@ -243,9 +242,7 @@ it('free bookings require no payment policy acknowledgement', async () => {
   fireEvent.change(screen.getByLabelText('Booking date (community time)'), {
     target: { value: '2030-01-15' },
   });
-  fireEvent.change(screen.getByLabelText('Time slot'), {
-    target: { value: '10:00 AM - 11:00 AM' },
-  });
+  fireEvent.click(await screen.findByRole('button', { name: /10:00 AM - 11:00 AM Available/ }));
   fireEvent.click(screen.getByRole('button', { name: 'Confirm reservation' }));
   expect(await screen.findByText('Free booking confirmed.')).toBeVisible();
 });
