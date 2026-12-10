@@ -36,6 +36,10 @@ export function ResidentFacilityBooking({
     [date, setDate] = useState(''),
     [slot, setSlot] = useState(''),
     [type, setType] = useState('daily'),
+    [availability, setAvailability] = useState<{key: string; slots: Record<string, {available: boolean}>}>(),
+    [availabilityError, setAvailabilityError] = useState(''),
+    [revision, refreshAvailability] = useState(0),
+    [createdBooking, setCreatedBooking] = useState<{id: string; amount: number; deadline: number}>(),
     [people, setPeople] = useState('1'),
     [instructions, setInstructions] = useState('Contact Community Admin for payment instructions.'),
     [refund, setRefund] = useState<number>(),
@@ -147,6 +151,25 @@ export function ResidentFacilityBooking({
   } catch {
     // An unavailable price disables submission.
   }
+  const availabilityKey = `${date}/${people}/${facilityId}/${revision}`;
+  useEffect(() => {
+    if (mode !== 'create' || !facilityId || !date || !Number.isInteger(Number(people)) || Number(people) < 1) return;
+    let active = true;
+    setAvailabilityError('');
+    const ms = Date.parse(date + 'T00:00:00Z');
+    void call<Data>('getAmenityAvailability', {
+      amenityId: facilityId, startDateMs: ms, endDateMs: ms,
+      timezoneOffsetMinutes: 0, numberOfPeople: Number(people),
+    }).then(result => {
+      if (!active) return;
+      const day = (result.dates as Record<string, {slots: Record<string, {available: boolean}>}>)?.[date];
+      if (!day?.slots) throw Error('Availability could not be verified.');
+      setAvailability({key: availabilityKey, slots: day.slots});
+    }).catch(() => { if (active) setAvailabilityError('Unable to check slot availability. Please retry.'); });
+    return () => { active = false; };
+  }, [mode, facilityId, date, people, availabilityKey]);
+  const slots = availability?.key === availabilityKey ? availability.slots : undefined;
+  const slotAvailable = (value: string) => slots?.[value]?.available === true;
   async function submit() {
     if (lock.current) return;
     if (mode === 'cancel' && !cancelReason.trim()) {
@@ -198,6 +221,8 @@ export function ResidentFacilityBooking({
             numberOfPeople: Number(people),
             bookingType: type,
           });
+          if (result.paymentStatus === 'awaiting_payment' && typeof result.bookingId === 'string')
+            setCreatedBooking({id: result.bookingId, amount: Number(result.amountMinor), deadline: Number(result.reservationExpiresAtMs)});
           setError(
             result.paymentStatus === 'awaiting_payment'
               ? `Reservation awaiting Community Admin verification. Payable INR ${(Number(result.amountMinor) / 100).toFixed(2)}. Payment deadline: ${new Date(Number(result.reservationExpiresAtMs)).toLocaleString()}`
@@ -307,7 +332,15 @@ export function ResidentFacilityBooking({
       {facilityBookingStatus(b) === 'cancellation_requested' ? (
         <p>Awaiting Community Admin confirmation.</p>
       ) : Boolean(b.cancellationStatus) && <p>Cancellation: {facilityStatus(b.cancellationStatus)}</p>}
-      {!bookingId && !mode && (
+      {createdBooking && !bookingId && (
+        <div>
+          <p>Reservation created. Scan the UPI QR code to pay, then report your transaction reference.</p>
+          <FacilityPayment session={session} bookingId={createdBooking.id}
+            canPay={Date.now() < createdBooking.deadline} expired={Date.now() >= createdBooking.deadline}
+            autoPrepare onReported={() => { setCreatedBooking(undefined); setError('Payment reported. Check My Bookings for Admin verification.'); }} />
+        </div>
+      )}
+      {!bookingId && !mode && !createdBooking && (
         <button disabled={busy} onClick={() => void open('create')}>
           Book facility
         </button>
@@ -368,40 +401,35 @@ export function ResidentFacilityBooking({
                     value={date}
                     onChange={(e) => {
                       setDate(e.target.value);
+                      setSlot('');
+                      setAvailabilityError('');
                       setChecked(false);
                     }}
                   />
                 </label>
-                <label>
-                  Time slot
-                  <select required value={slot} onChange={(e) => setSlot(e.target.value)}>
-                    <option value="">Choose slot</option>
-                    {((facility?.timeSlots as string[]) || []).map((v) => (
-                      <option key={v}>{v}</option>
+                <div>
+                  <h3>Time slots</h3>
+                  {!date && <p>Choose a booking date.</p>}
+                  {date && !slots && !availabilityError && <p role="status">Checking availability…</p>}
+                  {availabilityError && <><p role="alert">{availabilityError}</p><button type="button" onClick={() => { setSlot(''); setAvailabilityError(''); refreshAvailability(n => n + 1); }}>Refresh availability</button></>}
+                  <div className="resident-slot-grid">
+                    {((facility?.timeSlots as string[]) || []).map(v => (
+                      <button type="button" key={v} disabled={!slotAvailable(v)}
+                        aria-pressed={slot === v} onClick={() => setSlot(v)}>
+                        <strong>{v}</strong><small>{!slots ? 'Not verified' : slot === v ? 'Selected' : slotAvailable(v) ? 'Available' : 'Unavailable'}</small>
+                      </button>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                </div>
                 {!bookingId && (
                   <>
-                    <label>
-                      Booking type
-                      <select
-                        value={type}
-                        onChange={(e) => {
-                          setType(e.target.value);
-                          setChecked(false);
-                        }}
-                      >
-                        {[
-                          'daily',
-                          ...(facility?.hasSubscriptionPackages
-                            ? ['weekly', 'monthly', 'yearly']
-                            : []),
-                        ].map((v) => (
-                          <option key={v}>{v}</option>
-                        ))}
+                    {Boolean(facility?.hasSubscriptionPackages) && <label>
+                      Booking package
+                      <select value={type} onChange={e => { setType(e.target.value); setChecked(false); }}>
+                        <option value="daily">Single booking</option>
+                        {['weekly', 'monthly', 'yearly'].map(v => <option key={v}>{v}</option>)}
                       </select>
-                    </label>
+                    </label>}
                     <label>
                       People
                       <input
@@ -409,7 +437,7 @@ export function ResidentFacilityBooking({
                         min="1"
                         required
                         value={people}
-                        onChange={(e) => setPeople(e.target.value)}
+                        onChange={(e) => { setPeople(e.target.value); setSlot(''); setAvailabilityError(''); }}
                       />
                     </label>
                   </>
@@ -420,14 +448,16 @@ export function ResidentFacilityBooking({
                     ? 'Unavailable'
                     : price === 0
                       ? 'Free'
-                      : `INR ${(price / 100).toFixed(2)}`}
+                      : `₹${(price / 100).toFixed(2).replace(/\.00$/, '')}`}
                 </p>
                 {price !== undefined && price > 0 && (
                   <>
                     <p>{instructions}</p>
                     <p>
-                      Paid reservations expire after 60 minutes or at booking start, whichever is
-                      first. Community Admin must verify actual payment before confirmation.
+                      Complete and report payment within 3 hours or before booking start, whichever is first.
+                      If you miss the deadline, the reservation expires and you must make a new booking.
+                      Timely reported payments retain the slot until Admin verification or booking start.
+                      Community Admin must verify actual payment before confirmation.
                       Payments are non-refundable by default. Rescheduling must keep the same
                       facility and total price.
                     </p>
@@ -443,7 +473,7 @@ export function ResidentFacilityBooking({
                 )}
               </>
             )}
-            <button type="submit">
+            <button type="submit" disabled={mode === 'create' && (!slot || !slotAvailable(slot))}>
               {busy
                 ? 'Saving…'
                 : mode === 'cancel'
