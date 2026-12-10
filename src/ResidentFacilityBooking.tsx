@@ -1,4 +1,4 @@
-import { facilityReservationExpired, facilityBookingStatus, facilityStatus, facilityDate } from './facilityPresentation';
+import { facilityPaymentStatus, facilityReservationExpired, facilityBookingStatus, facilityStatus, facilityDate } from './facilityPresentation';
 import { FacilityPayment } from './FacilityPayment';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -234,10 +234,11 @@ export function ResidentFacilityBooking({
               : 'Paid booking'}{' '}
             · Booking: {facilityStatus(expired ? 'expired' : facilityBookingStatus(b))} · Payment:{' '}
             {facilityStatus(
-              b.paymentStatus === 'paid' ? 'paid' : expired ? 'expired' : String(b.paymentStatus || 'Legacy / not recorded'),
+              facilityPaymentStatus(b, expired),
             )}
           </p>
           {expired && <p>Reservation expired. The time slot has been released.</p>}
+          {expired && facilityPaymentStatus(b, expired) === 'payment_reported' && <p>Payment report awaiting Admin reconciliation. Verification will not restore the reservation.</p>}
           {expiry && b.paymentStatus === 'awaiting_payment' && (
             <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>
           )}
@@ -297,6 +298,8 @@ export function ResidentFacilityBooking({
           Boolean((b.paymentReport as Data).transactionReference) && (
             <p>Reported transaction reference: {String((b.paymentReport as Data).transactionReference)}</p>
           )
+        ) : expired && facilityPaymentStatus(b, expired) === 'payment_reported' ? (
+          <p>Reported transaction reference: {String((b.paymentReport as Data).transactionReference)}</p>
         ) : (
           <p>
             Payment report: {facilityStatus((b.paymentReport as Data).status)} ·{' '}
