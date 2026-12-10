@@ -62,7 +62,9 @@ beforeEach(() => {
             },
           },
         }
-      : {
+      : name === 'prepareFacilityPayment'
+        ? { amountMinor: 25000, payeeName: 'Community', vpa: 'community@upi', paymentReference: 'FAC-TEST', paymentUri: 'upi://pay?pa=community%40upi&am=250.00&tr=FAC-TEST' }
+        : {
           bookingId: 'new',
           status: 'pending',
           paymentStatus: 'awaiting_payment',
@@ -126,8 +128,10 @@ it('reviews payable amount, payment instructions and policy before reserving a p
     ),
   );
   expect(
-    await screen.findByText(/Reservation awaiting Community Admin verification/),
+    await screen.findByText(/Reservation created — awaiting payment/),
   ).toBeVisible();
+  expect(await screen.findByText('Scan this QR code using a UPI app on your mobile phone.')).toBeVisible();
+  expect(m.call).toHaveBeenCalledWith('prepareFacilityPayment', { bookingId: 'new' });
 });
 it('verified payment overrides historical report status without displaying internal receipt IDs', async () => {
   const paid = {
