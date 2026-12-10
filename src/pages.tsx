@@ -885,7 +885,7 @@ function ScopedModule({
   const rowStatus = (data: Data) => module === 'bookings' ? facilityBookingStatus(data) : status(data);
   const rows = resource.rows.filter(
     (r) =>
-      (filter === 'all' || rowStatus(r.data) === filter) &&
+      (filter === 'all' || (module === 'bookings' && filter === 'rejected' ? r.data.paymentStatus === 'report_rejected' || (r.data.paymentReport as Data | undefined)?.status === 'rejected' : rowStatus(r.data) === filter)) &&
       [titleOf(r.data), ...Object.values(r.data).filter((v) => typeof v === 'string')]
         .join(' ')
         .toLowerCase()
@@ -928,7 +928,7 @@ function ScopedModule({
 
   const selected = resource.rows.find((r) => r.id === params.get('record'));
   const create = params.get('create') === '1' && canCreate(s, module);
-  const statuses = [...new Set([...resource.rows.map((r) => rowStatus(r.data)).filter(Boolean), ...(module === 'bookings' ? ['expired'] : [])])];
+  const statuses = [...new Set([...resource.rows.map((r) => rowStatus(r.data)).filter(Boolean), ...(module === 'bookings' ? ['expired', 'rejected'] : [])])];
   const pageCount = Math.max(1, Math.ceil(rows.length / 12));
   const currentPage = Math.min(page, pageCount - 1);
   function close() {
@@ -1234,7 +1234,7 @@ function ScopedModule({
               <option value="all">All statuses</option>
               {statuses.map((v) => (
                 <option key={v} value={v}>
-                  {module === 'bookings' && v === 'cancellation_requested' ? 'Cancellation requested' : module === 'bookings' && v === 'expired' ? 'Expired' : v}
+                  {module === 'bookings' ? v.charAt(0).toUpperCase() + v.slice(1).replaceAll('_', ' ') : v}
                 </option>
               ))}
             </select>
