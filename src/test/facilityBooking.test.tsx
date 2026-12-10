@@ -302,6 +302,18 @@ it('reschedule failures keep the original reservation and prevent duplicate subm
   expect(completed).not.toHaveBeenCalled();
   expect(screen.getByText(/Current: 15\/01\/2030/)).toBeVisible();
 });
+it('failed availability is not shown as occupied and retry restores verified slots', async () => {
+  m.call.mockRejectedValueOnce(Error('UNAVAILABLE'));
+  render(<ResidentFacilityBooking session={makeSession()} bookingId="b" data={booking} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Unable to check slot availability');
+  expect(screen.getByRole('button', { name: /11:00 AM - 12:00 PM Not verified/ })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Confirm Rescheduling' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh availability' }));
+  expect(await screen.findByRole('button', { name: /11:00 AM - 12:00 PM Available/ })).toBeEnabled();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(m.call).not.toHaveBeenCalledWith('rescheduleAmenityBooking', expect.anything());
+});
 it('a stale availability response cannot replace the latest date', async () => {
   let oldResolve!: (v: unknown) => void;
   const old = new Promise((r) => {
