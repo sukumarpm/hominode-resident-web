@@ -167,6 +167,7 @@ export function ResidentFacilityBooking({
       const day = (result.dates as Record<string, {slots: Record<string, {available: boolean}>}>)?.[date];
       if (!day?.slots) throw Error('Availability could not be verified.');
       setAvailability({key: availabilityKey, slots: day.slots});
+      setSlot(current => current && day.slots[current]?.available !== true ? '' : current);
     }).catch(() => { if (active) setAvailabilityError('Unable to check slot availability. Please retry.'); });
     return () => { active = false; };
   }, [mode, facilityId, date, people, availabilityKey]);
@@ -174,7 +175,7 @@ export function ResidentFacilityBooking({
   const slotAvailable = (value: string) => slots?.[value]?.available === true &&
     bookingIsUpcoming({ bookingDateKey: date, timeSlot: value }, session.community?.data.timeZone);
   async function submit() {
-    if (lock.current) return;
+    if (lock.current || (mode === 'create' && (!slot || !slotAvailable(slot)))) return;
     if (mode === 'cancel' && !cancelReason.trim()) {
       setError('Please enter a cancellation reason.');
       return;
@@ -410,7 +411,7 @@ export function ResidentFacilityBooking({
                     {((facility?.timeSlots as string[]) || []).map(v => (
                       <button type="button" key={v} disabled={!slotAvailable(v)}
                         aria-pressed={slot === v} onClick={() => setSlot(v)}>
-                        <strong>{v}</strong><small>{!slots ? 'Not verified' : slot === v ? 'Selected' : slotAvailable(v) ? 'Available' : 'Unavailable'}</small>
+                        <strong>{v}</strong><small>{!slots ? (slot === v ? 'Checking selected slot…' : 'Not verified') : slot === v ? 'Selected' : slotAvailable(v) ? 'Available' : 'Unavailable'}</small>
                       </button>
                     ))}
                   </div>
@@ -431,7 +432,7 @@ export function ResidentFacilityBooking({
                         min="1"
                         required
                         value={people}
-                        onChange={(e) => { setPeople(e.target.value); setSlot(''); setAvailabilityError(''); }}
+                        onChange={(e) => { setPeople(e.target.value); setAvailabilityError(''); }}
                       />
                     </label>
                   </>
