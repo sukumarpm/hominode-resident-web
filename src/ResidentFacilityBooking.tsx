@@ -257,11 +257,14 @@ export function ResidentFacilityBooking({
       {bookingId && (
         <>
           <div style={{background: '#0e4778', color: '#fff', borderRadius: 12, padding: 16, margin: '12px 0'}}>
-            <small>Booking amount</small>
+            <small style={{color: '#fff'}}>Booking amount</small>
             <h2 style={{color: '#fff', margin: '4px 0'}}>{Number(b.amountMinor ?? Number(b.price || 0) * 100) === 0 ? 'Free' : `₹${(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2).replace(/\.00$/, '')}`}</h2>
           </div>
           <h3>Payment status</h3>
           <p>{facilityStatus(b.paymentStatus === 'paid' ? 'paid' : (b.paymentReport as Data | undefined)?.status === 'rejected' || b.paymentStatus === 'report_rejected' ? 'report_rejected' : (b.paymentReport as Data | undefined)?.status === 'reported' ? 'payment_reported' : expired && b.paymentStatus === 'awaiting_payment' ? 'Not reported' : b.paymentStatus)}</p>
+          {((b.paymentReport as Data | undefined)?.status === 'rejected' || b.paymentStatus === 'report_rejected') && Boolean((b.paymentReport as Data | undefined)?.rejectionReason) && (
+            <p><strong>Rejection reason</strong><br />{String((b.paymentReport as Data).rejectionReason)}</p>
+          )}
           {expired && <p>Reservation expired. The time slot has been released.</p>}
           {!expired && b.paymentStatus === 'payment_reported' && <p>Your slot remains reserved until Admin verification or booking start.</p>}
           {expiry && b.paymentStatus === 'awaiting_payment' && <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>}
