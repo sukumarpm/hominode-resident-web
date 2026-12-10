@@ -1,5 +1,5 @@
 import { ResidentFacilityBooking } from './ResidentFacilityBooking';
-import { facilityDayLabel, facilityPeopleLabel, facilityTimeSlot } from './facilityPresentation';
+import { facilityBookingStatus, facilityDayLabel, facilityPeopleLabel, facilityTimeSlot } from './facilityPresentation';
 import { ResidentVehicleActions } from './ResidentVehicleActions';
 import { communityDate } from './residentVisitor';
 import { billDisplayReference } from './billReference';
@@ -876,9 +876,10 @@ function ScopedModule({
   const showCards =
     s.role === 'resident' ||
     ['facilities', 'notices', 'events', 'community', 'buildings'].includes(module);
+  const rowStatus = (data: Data) => module === 'bookings' ? facilityBookingStatus(data) : status(data);
   const rows = resource.rows.filter(
     (r) =>
-      (filter === 'all' || status(r.data) === filter) &&
+      (filter === 'all' || rowStatus(r.data) === filter) &&
       [titleOf(r.data), ...Object.values(r.data).filter((v) => typeof v === 'string')]
         .join(' ')
         .toLowerCase()
@@ -921,7 +922,7 @@ function ScopedModule({
 
   const selected = resource.rows.find((r) => r.id === params.get('record'));
   const create = params.get('create') === '1' && canCreate(s, module);
-  const statuses = [...new Set(resource.rows.map((r) => status(r.data)).filter(Boolean))];
+  const statuses = [...new Set(resource.rows.map((r) => rowStatus(r.data)).filter(Boolean))];
   const pageCount = Math.max(1, Math.ceil(rows.length / 12));
   const currentPage = Math.min(page, pageCount - 1);
   function close() {
@@ -1227,7 +1228,7 @@ function ScopedModule({
               <option value="all">All statuses</option>
               {statuses.map((v) => (
                 <option key={v} value={v}>
-                  {v}
+                  {module === 'bookings' && v === 'cancellation_requested' ? 'Cancellation requested' : v}
                 </option>
               ))}
             </select>
@@ -1270,7 +1271,7 @@ function ScopedModule({
                         value={
                           module === 'vehicles'
                             ? first(row.data, ['type', 'vehicleType'], 'Not specified')
-                            : module === 'visitors' ? visitorPhysicalState(row.data) : status(row.data)
+                            : module === 'visitors' ? visitorPhysicalState(row.data) : rowStatus(row.data)
                         }
                       />
                     </div>
@@ -1399,7 +1400,7 @@ function ScopedModule({
                           value={
                             module === 'visitors'
                               ? visitorPhysicalState(row.data)
-                              : status(row.data)
+                              : rowStatus(row.data)
                           }
                         />
                         {module === 'visitors' && <small>{visitorAuthorization(row.data)}</small>}
@@ -1658,7 +1659,7 @@ function RecordDetails({
               ? d.isAvailable === true
                 ? 'Available'
                 : 'Unavailable'
-              : status(d)
+              : module === 'bookings' ? facilityBookingStatus(d) : status(d)
         }
       />}
       {(module === 'events' || module === 'notices') && (
