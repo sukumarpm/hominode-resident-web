@@ -1,5 +1,14 @@
+/** Display only: a requested cancellation is not a completed cancellation. */
+export const facilityBookingStatus = (booking: Record<string, unknown>): string => {
+  const status = String(booking.status ?? 'pending').trim().toLowerCase();
+  return booking.cancellationStatus === 'requested' &&
+    ['pending', 'approved', 'confirmed'].includes(status)
+    ? 'cancellation_requested'
+    : status;
+};
 export const facilityStatus = (v: unknown) =>
   ({
+    cancellation_requested: 'Cancellation requested',
     pending: 'Pending',
     confirmed: 'Confirmed',
     approved: 'Approved',
