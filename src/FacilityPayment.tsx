@@ -52,7 +52,7 @@ export function FacilityPayment({
     }
   }, [autoPrepare, canPay, expired]);
   async function report() {
-    if (lock.current) return;
+    if (lock.current || expired || !canPay) return;
     lock.current = true;
     setBusy(true);
     setError('');
@@ -77,6 +77,8 @@ export function FacilityPayment({
       setBusy(false);
     }
   }
+  if (expired) return <p>Already transferred money? Contact Community Admin to arrange a refund. This reservation cannot be restored.</p>;
+  if (!canPay) return null;
   return (
     <div>
       {canPay && !expired && (
