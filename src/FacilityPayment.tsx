@@ -5,6 +5,24 @@ import { call } from './firebase';
 import { currentAuthority } from './actions';
 import { uploadVehiclePhoto } from './vehiclePhoto';
 import type { Data, Session } from './models';
+function ConfirmedDateTime({label,value,onChange,disabled}:{label:string;value:string;onChange:(value:string)=>void;disabled:boolean}) {
+  const [draft,setDraft]=useState<string|null>(null);
+  const valid=draft!==null&&draft!==''&&Number.isFinite(new Date(draft).getTime())&&new Date(draft).getTime()<=Date.now();
+  useEffect(()=>{setDraft(null);},[value]);
+  return <div style={{display:'grid',gap:8,minWidth:0}}>
+    <span style={{fontWeight:600}}>{label}</span>
+    <button type="button" disabled={disabled||draft!==null} onClick={()=>setDraft(value)}>{value?new Date(value).toLocaleString():'Select date and time'}</button>
+    {draft!==null&&<div style={{display:'grid',gap:8,padding:12,border:'1px solid var(--line, #dce6ef)',borderRadius:8}}>
+      <label>Date and time<input aria-label={label} type="datetime-local" value={draft} disabled={disabled} onChange={e=>setDraft(e.target.value)}/></label>
+      <small>Times are in your device's local time zone.</small>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+        <button type="button" disabled={disabled||!valid} onClick={()=>{if(valid&&draft!==null){onChange(draft);setDraft(null);}}}>Apply</button>
+        <button type="button" disabled={disabled} onClick={()=>setDraft(null)}>Cancel</button>
+      </div>
+    </div>}
+    {draft!==null&&<input type="text" required value="" onChange={()=>{}} tabIndex={-1} aria-label="Apply or cancel date and time changes" onInvalid={e=>{e.preventDefault();}} style={{position:'absolute',width:1,height:1,opacity:0,pointerEvents:'none'}}/>}
+  </div>;
+}
 type RefundRequest = {status:string;amountMinor:number;verifiedAmountMinor?:number;rejectionReason?:string;refund?:{amountMinor:number;payoutAtMs:number;payoutReference:string}};
 function ExpiredRefund({session,bookingId}:{session:Session;bookingId:string}) {
   const [request,setRequest]=useState<RefundRequest|null>(null),[loading,setLoading]=useState(true),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -39,7 +57,7 @@ function ExpiredRefund({session,bookingId}:{session:Session;bookingId:string}) {
         <label>Actual amount (INR)<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
         <label>Payment method<select value={method} onChange={e=>setMethod(e.target.value)}><option value="upi">UPI</option><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option></select></label>
         <label>Transaction reference / cash voucher<input required maxLength={200} value={reference} onChange={e=>setReference(e.target.value)}/></label>
-        <label>Actual payment date and time (local)<input required type="datetime-local" value={at} onChange={e=>setAt(e.target.value)}/></label>
+        <ConfirmedDateTime label="Actual payment date and time (local)" value={at} onChange={setAt} disabled={busy}/>
         <button className="primary" type="submit">{busy?'Submitting…':'Submit refund request'}</button>
       </fieldset></form>{error&&<p role="alert">{error}</p>}
     </Modal>}
