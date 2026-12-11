@@ -5,6 +5,46 @@ import { call } from './firebase';
 import { currentAuthority } from './actions';
 import { uploadVehiclePhoto } from './vehiclePhoto';
 import type { Data, Session } from './models';
+type RefundRequest = {status:string;amountMinor:number;verifiedAmountMinor?:number;rejectionReason?:string;refund?:{amountMinor:number;payoutAtMs:number;payoutReference:string}};
+function ExpiredRefund({session,bookingId}:{session:Session;bookingId:string}) {
+  const [request,setRequest]=useState<RefundRequest|null>(null),[loading,setLoading]=useState(true),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [amount,setAmount]=useState(''),[method,setMethod]=useState('upi'),[reference,setReference]=useState(''),[at,setAt]=useState('');
+  const lock=useRef(false);
+  async function refresh(){
+    setLoading(true);setError('');
+    try{await currentAuthority(session);const result=await call<{request:RefundRequest|null}>('getExpiredFacilityRefund',{bookingId});setRequest(result.request);}
+    catch(e){setError(e instanceof Error?e.message:String(e));}finally{setLoading(false);}
+  }
+  useEffect(()=>{void refresh();},[bookingId]);
+  async function submit(){
+    if(lock.current)return;
+    lock.current=true;setBusy(true);setError('');
+    try{
+      const minor=Math.round(Number(amount)*100),paidAtMs=new Date(at).getTime();
+      if(!/^\d+(\.\d{1,2})?$/.test(amount)||!Number.isSafeInteger(minor)||minor<=0||!reference.trim()||!Number.isFinite(paidAtMs)||paidAtMs>Date.now())throw Error('Enter the actual payment amount, reference and past payment time.');
+      await currentAuthority(session);
+      await call('requestExpiredFacilityRefund',{bookingId,amountMinor:minor,paymentMethod:method,paymentReference:reference.trim(),paidAtMs});
+      setOpen(false);await refresh();
+    }catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
+  }
+  const statusLabels:Record<string,string>={awaiting_verification:'Awaiting Admin verification',refund_pending:'Refund pending',refunded:'Refunded',rejected:'Rejected'};
+  return <div>
+    <p>Already transferred money? Request a refund from Community Admin. This reservation cannot be restored.</p>
+    {loading?<p role="status">Loading refund status…</p>:request?<div><strong>Refund request: {statusLabels[request.status]||request.status}</strong><p>Amount: ₹{((request.verifiedAmountMinor??request.amountMinor)/100).toFixed(2)}</p>{request.rejectionReason&&<p>Reason: {request.rejectionReason}</p>}{request.refund&&<p>Refunded on {new Date(request.refund.payoutAtMs).toLocaleString()} · Reference: {request.refund.payoutReference}</p>}</div>:!error&&<button className="primary" type="button" onClick={()=>setOpen(true)}>Request refund</button>}
+    <button type="button" disabled={loading||busy} onClick={()=>void refresh()}>Refresh refund status</button>
+    {error&&!open&&<p role="alert">{error}</p>}
+    {open&&<Modal title="Request refund" onClose={()=>{if(!lock.current)setOpen(false);}} onCancel={e=>{if(lock.current)e.preventDefault();else setOpen(false);}}>
+      <p>Only request a refund for money actually transferred. Admin must verify receipt. Your booking remains expired.</p>
+      <form onSubmit={e=>{e.preventDefault();void submit();}}><fieldset disabled={busy}>
+        <label>Actual amount (INR)<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+        <label>Payment method<select value={method} onChange={e=>setMethod(e.target.value)}><option value="upi">UPI</option><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option></select></label>
+        <label>Transaction reference / cash voucher<input required maxLength={200} value={reference} onChange={e=>setReference(e.target.value)}/></label>
+        <label>Actual payment date and time (local)<input required type="datetime-local" value={at} onChange={e=>setAt(e.target.value)}/></label>
+        <button className="primary" type="submit">{busy?'Submitting…':'Submit refund request'}</button>
+      </fieldset></form>{error&&<p role="alert">{error}</p>}
+    </Modal>}
+  </div>;
+}
 export function FacilityPayment({
   session,
   bookingId,
@@ -77,7 +117,7 @@ export function FacilityPayment({
       setBusy(false);
     }
   }
-  if (expired) return <p>Already transferred money? Contact Community Admin to arrange a refund. This reservation cannot be restored.</p>;
+  if (expired) return <ExpiredRefund key={bookingId} session={session} bookingId={bookingId}/>;
   if (!canPay) return null;
   return (
     <div>
