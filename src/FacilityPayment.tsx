@@ -51,7 +51,9 @@ function ExpiredRefund({session,bookingId}:{session:Session;bookingId:string}) {
   }
   const statusLabels:Record<string,string>={awaiting_verification:'Awaiting Admin verification',refund_pending:'Refund pending',refunded:'Refunded',rejected:'Rejected'};
   return <div>
-    <p>Already transferred money? Request a refund from Community Admin. This reservation cannot be restored.</p>
+    <p>Booking reference: <strong>{bookingId.slice(0,8).toUpperCase()}</strong></p>
+    <p>This reservation cannot be restored.</p>
+    {!loading&&!error&&<p>{!request?'Already transferred money? Request a refund from Community Admin.':request.status==='rejected'?'Contact Community Admin if you need clarification regarding the rejected refund request.':request.status==='awaiting_verification'?'Community Admin is reviewing your request.':request.status==='refund_pending'?'Your payment was verified. Community Admin will process the refund.':'Community Admin has recorded the completed refund.'}</p>}
     {loading?<p role="status">Loading refund status…</p>:request?<div><strong>Refund request: {statusLabels[request.status]||request.status}</strong><p>Amount: ₹{((request.verifiedAmountMinor??request.amountMinor)/100).toFixed(2)}</p>{request.rejectionReason&&<p>Reason: {request.rejectionReason}</p>}{request.refund&&<p>Refunded on {new Date(request.refund.payoutAtMs).toLocaleString()} · Reference: {request.refund.payoutReference}</p>}</div>:!error&&<button className="primary" type="button" onClick={()=>setOpen(true)}>Request refund</button>}
     <button type="button" disabled={loading||busy} onClick={()=>void refresh()}>Refresh refund status</button>
     {error&&!open&&<p role="alert">{error}</p>}
