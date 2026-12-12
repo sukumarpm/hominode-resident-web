@@ -27,7 +27,10 @@ type RefundRequest = {status:string;amountMinor:number;verifiedAmountMinor?:numb
 function ExpiredRefund({session,bookingId}:{session:Session;bookingId:string}) {
   const [request,setRequest]=useState<RefundRequest|null>(null),[loading,setLoading]=useState(true),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const [amount,setAmount]=useState(''),[method,setMethod]=useState('upi'),[reference,setReference]=useState(''),[at,setAt]=useState('');
+  const [proof,setProof]=useState<File>(),[preview,setPreview]=useState('');
+  const asset=useRef<string|undefined>(undefined);
   const lock=useRef(false);
+  useEffect(()=>{if(!proof){setPreview('');return;}const url=URL.createObjectURL(proof);setPreview(url);return()=>URL.revokeObjectURL(url);},[proof]);
   async function refresh(){
     setLoading(true);setError('');
     try{await currentAuthority(session);const result=await call<{request:RefundRequest|null}>('getExpiredFacilityRefund',{bookingId});setRequest(result.request);}
@@ -41,7 +44,8 @@ function ExpiredRefund({session,bookingId}:{session:Session;bookingId:string}) {
       const minor=Math.round(Number(amount)*100),paidAtMs=new Date(at).getTime();
       if(!/^\d+(\.\d{1,2})?$/.test(amount)||!Number.isSafeInteger(minor)||minor<=0||!reference.trim()||!Number.isFinite(paidAtMs)||paidAtMs>Date.now())throw Error('Enter the actual payment amount, reference and past payment time.');
       await currentAuthority(session);
-      await call('requestExpiredFacilityRefund',{bookingId,amountMinor:minor,paymentMethod:method,paymentReference:reference.trim(),paidAtMs});
+      if(proof&&!asset.current)asset.current=(await uploadVehiclePhoto(session,bookingId,proof,undefined,'facility_payment')).slice('hominode-image:'.length);
+      await call('requestExpiredFacilityRefund',{bookingId,amountMinor:minor,paymentMethod:method,paymentReference:reference.trim(),paidAtMs,...(asset.current?{proofAssetId:asset.current}:{})});
       setOpen(false);await refresh();
     }catch(e){setError(e instanceof Error?e.message:String(e));}finally{lock.current=false;setBusy(false);}
   }
@@ -58,6 +62,9 @@ function ExpiredRefund({session,bookingId}:{session:Session;bookingId:string}) {
         <label>Payment method<select value={method} onChange={e=>setMethod(e.target.value)}><option value="upi">UPI</option><option value="bank_transfer">Bank transfer</option><option value="cash">Cash</option></select></label>
         <label>Transaction reference / cash voucher<input required maxLength={200} value={reference} onChange={e=>setReference(e.target.value)}/></label>
         <ConfirmedDateTime label="Actual payment date and time (local)" value={at} onChange={setAt} disabled={busy}/>
+        <label>Payment proof (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>{setProof(e.target.files?.[0]);asset.current=undefined;}} key={proof?'selected':'empty'}/></label>
+        {proof&&<div style={{display:'grid',gap:8}}>{preview&&<img src={preview} alt="Selected payment proof" style={{maxWidth:'100%',maxHeight:180,objectFit:'contain'}}/>}<button type="button" onClick={()=>{setProof(undefined);asset.current=undefined;}}>Remove proof</button></div>}
+        <small>Optional supporting evidence. Admin must verify the actual payment.</small>
         <button className="primary" type="submit">{busy?'Submitting…':'Submit refund request'}</button>
       </fieldset></form>{error&&<p role="alert">{error}</p>}
     </Modal>}
