@@ -4875,7 +4875,7 @@ dialog.resident-reschedule-dialog {width:720px;max-width:calc(100vw - 24px);padd
 .facilities-bookings-link > span.facilities-bookings-cta {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 10px 16px; border-radius: 9px;
-  background: #b99454; color: #172d4c; font-size: 13px; font-weight: 700;
+  background: linear-gradient(110deg, #e0c58e, #cda866); color: #211f1b; font-size: 13px; font-weight: 700;
 }
 .facility-showcase-card .facility-media-compact,
 .facility-showcase-grid.list-view .facility-showcase-card .facility-media-compact {
