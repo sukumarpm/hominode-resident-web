@@ -81,7 +81,8 @@ function FacilityOfficialReceipt({ session, billId, bookingId }: { session: Sess
           { text: receipt.communityName || 'Community', fontSize: 20, bold: true, color: '#173c66' },
           { text: 'Official payment receipt · Powered by HOMINODE', margin: [0, 8, 0, 20] },
           { table: { widths: [125, '*'], body: fields.map(([label, value]) => [
-            { text: label, color: '#65758c' }, { text: value, bold: true },
+            { text: label, color: '#65758c' },
+            { text: label === 'Receipt number' ? (value.match(/.{1,32}/gu) || [value]).join('\n') : value, bold: true },
           ]) }, layout: 'lightHorizontalLines' },
           { text: 'Original Admin-verified settlement. System-generated receipt; no physical signature required.', margin: [0, 18, 0, 0], fontSize: 9 },
         ],
