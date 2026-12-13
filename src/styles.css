@@ -4861,21 +4861,21 @@ dialog.resident-reschedule-dialog {width:720px;max-width:calc(100vw - 24px);padd
 .facilities-bookings-link {
   padding: 18px 20px;
   gap: 16px;
-  border: 1px solid #b9cede;
-  border-left: 4px solid #0e4778;
-  background: #f5f9fd;
+  border: 1px solid #e6dfd2;
+  background: #faf8f3;
+  color: #172d4c;
   flex-wrap: wrap;
 }
 .facilities-bookings-link .facilities-bookings-icon {
   display: grid; place-items: center; width: 48px; height: 48px;
-  border-radius: 12px; background: #e3edf7; flex: 0 0 48px;
+  border-radius: 12px; background: #f0e8d9; color: #98753f; flex: 0 0 48px;
 }
 .facilities-bookings-copy { flex: 1; min-width: 130px; }
 .facilities-bookings-copy strong { font-size: 18px; }
 .facilities-bookings-link > span.facilities-bookings-cta {
   display: inline-flex; align-items: center; gap: 8px;
   padding: 10px 16px; border-radius: 9px;
-  background: #0e4778; color: #fff; font-size: 13px; font-weight: 700;
+  background: #b99454; color: #172d4c; font-size: 13px; font-weight: 700;
 }
 .facility-showcase-card .facility-media-compact,
 .facility-showcase-grid.list-view .facility-showcase-card .facility-media-compact {
