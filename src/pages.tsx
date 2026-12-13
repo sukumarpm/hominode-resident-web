@@ -720,9 +720,9 @@ function FacilityCard({ row, s, onOpen }: { row: Row; s: Session; onOpen: () => 
       : 'Facility fee';
 
   return (
-    <article className="facility-showcase-card">
-      <div className="facility-showcase-media">
-        <FacilityImage data={data} />
+    <article className={"facility-showcase-card" + (facilityImages(data).length ? "" : " facility-no-photo")}>
+      <div className={"facility-showcase-media" + (facilityImages(data).length ? "" : " facility-media-compact")}>
+        {facilityImages(data).length > 0 && <FacilityImage data={data} />}
         <span className="facility-status-badge available">
           <ShieldCheck size={14} />
           Available
@@ -999,8 +999,8 @@ function ScopedModule({
         </section>
 
           <Link className="facilities-bookings-link" to={base + 'bookings'}>
-            <CalendarDays size={17} />
-            <span><strong>My Bookings</strong><small>View and manage your reservations</small></span><span aria-hidden="true">›</span>
+            <span className="facilities-bookings-icon"><CalendarDays size={24} /></span>
+            <span className="facilities-bookings-copy"><strong>My Bookings</strong><small>View and manage your reservations</small></span><span className="facilities-bookings-cta">View My Bookings <ArrowRight size={16} /></span>
           </Link>
         <section className="facilities-controls" aria-label="Facility filters">
           <div className="facility-category-tabs">
