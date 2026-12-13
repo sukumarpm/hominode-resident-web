@@ -1,4 +1,9 @@
 import { useEffect, useState } from 'react';
+import { doc, getDocFromServer } from 'firebase/firestore';
+import { firebase } from '../firebase';
+import { currentAuthority } from '../actions';
+import { getResidentBillingV2Receipt, type ResidentBillingV2Receipt } from '../residentBillingV2Receipt';
+import { billDisplayReference } from '../billReference';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   flexibleResidentV2PaymentAmountsEnabled,
@@ -19,6 +24,90 @@ import {
   type Data,
   type Session,
 } from '../models';
+
+function FacilityOfficialReceipt({ session, billId, bookingId }: { session: Session; billId: string; bookingId: string }) {
+  const [receipt, setReceipt] = useState<ResidentBillingV2Receipt | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function load() {
+    setBusy(true);
+    setError('');
+    setReceipt(null);
+    try {
+      const authority = await currentAuthority(session);
+      const booking = (await getDocFromServer(doc(firebase().db, 'bookings', bookingId))).data();
+      if (!booking || booking.userId !== authority.uid || booking.communityId !== authority.community?.id ||
+          booking.facilityBillId !== billId || booking.paymentStatus !== 'paid' ||
+          !str(booking.facilityTransactionId)) throw Error('Receipt unavailable');
+      setReceipt(await getResidentBillingV2Receipt(authority, str(booking.facilityTransactionId)));
+    } catch {
+      setError('Could not load this verified receipt. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const fields: [string, string][] = receipt ? [
+    ['Receipt number', receipt.receiptId],
+    ['Booking ID', bookingId.slice(0, 8).toUpperCase()],
+    ['Bill reference', billDisplayReference(billId)],
+    ['Payment date', new Date(receipt.receivedAt).toLocaleString()],
+    ['Payment method', paymentMethodLabel(receipt.method)],
+    ['Payment reference', receipt.paymentReference || 'Not recorded'],
+    ['Verified by', receipt.verifiedBy],
+    ['Verified date', new Date(receipt.verifiedAt).toLocaleString()],
+    ...receipt.allocations.map((allocation, index): [string, string] => [
+      'Bill allocation ' + (index + 1), formatInrMinorUnits(allocation.amountMinor),
+    ]),
+    ['Excess credit', formatInrMinorUnits(receipt.excessCreditMinor)],
+    ['Amount received', formatInrMinorUnits(receipt.moneyReceivedMinor)],
+    ...(receipt.reversedAllocationMinor || receipt.revisionCreditIssuedMinor ? [
+      ['Later reversed allocations', formatInrMinorUnits(receipt.reversedAllocationMinor)],
+      ['Later revision credit', formatInrMinorUnits(receipt.revisionCreditIssuedMinor)],
+    ] as [string, string][] : []),
+  ] : [];
+  async function download() {
+    if (!receipt) return;
+    setBusy(true);
+    setError('');
+    try {
+      const pdfMake = (await import('pdfmake/build/pdfmake')).default;
+      const fontsModule = await import('pdfmake/build/vfs_fonts');
+      pdfMake.vfs = (fontsModule as unknown as { pdfMake?: { vfs: Record<string, string> }; default?: Record<string, string> }).pdfMake?.vfs
+        ?? fontsModule.default ?? (fontsModule as unknown as Record<string, string>);
+      const pdf = pdfMake.createPdf({
+        pageSize: 'A4',
+        pageMargins: [42, 42, 42, 42],
+        content: [
+          { text: receipt.communityName || 'Community', fontSize: 20, bold: true, color: '#173c66' },
+          { text: 'Official payment receipt · Powered by HOMINODE', margin: [0, 8, 0, 20] },
+          { table: { widths: [125, '*'], body: fields.map(([label, value]) => [
+            { text: label, color: '#65758c' }, { text: value, bold: true },
+          ]) }, layout: 'lightHorizontalLines' },
+          { text: 'Original Admin-verified settlement. System-generated receipt; no physical signature required.', margin: [0, 18, 0, 0], fontSize: 9 },
+        ],
+      });
+      pdf.download('receipt-' + bookingId.slice(0, 8).toUpperCase() + '.pdf');
+    } catch {
+      setError('Could not generate the PDF. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="payment-proof-status">
+    {!receipt && <button type="button" disabled={busy} onClick={() => void load()}>{busy ? 'Loading receipt…' : 'View Receipt'}</button>}
+    {receipt && <section className="resident-v2-receipt-paper">
+      <h3>{receipt.communityName || 'Community'}</h3>
+      <strong>Official payment receipt</strong>
+      <dl className="detail-fields">{fields.map(([label, value]) => <div key={label}><dt>{label}</dt><dd style={{overflowWrap:'anywhere'}}>{value}</dd></div>)}</dl>
+      <p>Original Admin-verified settlement. System-generated receipt; no physical signature required.</p>
+      <div className="resident-bill-payment-actions">
+        <button type="button" className="primary" disabled={busy} onClick={() => void download()}>Download PDF</button>
+        <button type="button" disabled={busy} onClick={() => {setReceipt(null); setError('');}}>Close receipt</button>
+      </div>
+    </section>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
 
 function isBillSettled(bill: Data) {
   const billStatus = str(bill.status).toLowerCase();
@@ -493,6 +582,11 @@ export function ResidentBillPayment({
             </div>
           )}
         </>
+      )}
+
+      {isV2 && settled && str(bill.facilityBookingId) && (
+        <FacilityOfficialReceipt key={session.uid + ':' + session.community?.id + ':' + billId}
+          session={session} billId={billId} bookingId={str(bill.facilityBookingId)} />
       )}
 
       {message && (
