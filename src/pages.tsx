@@ -882,11 +882,15 @@ function ScopedModule({
     const timer = setInterval(() => refreshBookingClock(n => n + 1), 15000);
     return () => clearInterval(timer);
   }, [module]);
-  const rowStatus = (data: Data) => module === 'bookings' ? facilityBookingStatus(data) : status(data);
+  const rowStatus = (data: Data) => {
+    if (module !== 'bookings') return status(data);
+    const bookingStatus = facilityBookingStatus(data);
+    return bookingStatus === 'cancelled' && (data.paymentStatus === 'report_rejected' || (data.paymentReport as Data | undefined)?.status === 'rejected') ? 'rejected' : bookingStatus;
+  };
   const rows = resource.rows.filter(
     (r) =>
       (filter === 'all' || (module === 'bookings' && filter === 'rejected' ? r.data.paymentStatus === 'report_rejected' || (r.data.paymentReport as Data | undefined)?.status === 'rejected' : rowStatus(r.data) === filter)) &&
-      [titleOf(r.data), ...Object.values(r.data).filter((v) => typeof v === 'string')]
+      [titleOf(r.data), ...(module === 'bookings' ? [r.id] : []), ...Object.values(r.data).filter((v) => typeof v === 'string')]
         .join(' ')
         .toLowerCase()
         .includes(search.toLowerCase()),
@@ -1288,6 +1292,7 @@ function ScopedModule({
                           ? billDisplayReference(row.data.billId.trim())
                           : titleOf(row.data)}
                     </h3>
+                    {module === 'bookings' && <small>Booking ID: {row.id.slice(0,8).toUpperCase()}</small>}
                     <p className={module === 'visitors' ? 'resident-visitor-summary' : undefined}>
                       {module === 'vehicles'
                         ? vehicleDisplayFields(row.data).slice(1).map(([label, value]) => `${label}: ${value || 'Not specified'}`).join(' · ')
@@ -1384,7 +1389,7 @@ function ScopedModule({
                                   row.data.billId.trim()
                                 ? billDisplayReference(row.data.billId.trim())
                                 : ''
-                            : first(row.data, ['phoneNumber', 'email', 'flatLabel'], row.id)}
+                            : module === 'bookings' ? 'Booking ID: '+row.id.slice(0,8).toUpperCase() : first(row.data, ['phoneNumber', 'email', 'flatLabel'], row.id)}
                         </small>
                       </th>
                       <td>
@@ -1665,9 +1670,10 @@ function RecordDetails({
               ? d.isAvailable === true
                 ? 'Available'
                 : 'Unavailable'
-              : module === 'bookings' ? facilityBookingStatus(d) : status(d)
+              : module === 'bookings' ? (facilityBookingStatus(d) === 'cancelled' && (d.paymentStatus === 'report_rejected' || (d.paymentReport as Data | undefined)?.status === 'rejected') ? 'rejected' : facilityBookingStatus(d)) : status(d)
         }
       />}
+      {module === 'bookings' && <p>Booking ID: <strong>{row.id.slice(0,8).toUpperCase()}</strong></p>}
       {(module === 'events' || module === 'notices') && (
         <EventImageGallery
           key={`${s.uid}/${s.community?.id}/${row.id}`}
