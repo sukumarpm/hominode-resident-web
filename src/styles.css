@@ -4846,6 +4846,7 @@ dialog.resident-reschedule-dialog {width:720px;max-width:calc(100vw - 24px);padd
 .resident-slot-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;}
 .resident-slot-grid button {text-align:left;min-height:72px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#0e4778;padding:14px;display:grid;gap:6px;}
 .resident-slot-grid button[aria-pressed=true] {background:#0e4778;color:#fff;border-color:#0e4778;}
+.resident-slot-grid button[aria-pressed=true]:not(:disabled) small {color:#fff;}
 .resident-slot-grid button:disabled {background:#f6f8fa;color:#727c8e;opacity:1;}
 .resident-reschedule-actions {padding:16px 20px;border-top:1px solid var(--line);display:flex;gap:12px;justify-content:flex-end;background:white;}
 .resident-reschedule-actions .primary {background:#0e4778;color:white;}
