@@ -1290,9 +1290,10 @@ function ScopedModule({
                         ? first(row.data, ['transactionId'], 'Payment')
                         : module === 'payments' && typeof row.data.billId === 'string' && row.data.billId.trim()
                           ? billDisplayReference(row.data.billId.trim())
-                          : titleOf(row.data)}
+                          : module === 'billing' ? residentBillTitle(row.data) : titleOf(row.data)}
                     </h3>
                     {module === 'bookings' && <small>Booking ID: {row.id.slice(0,8).toUpperCase()}</small>}
+                    {module === 'billing' && <><strong>{billingAmountLabel(row.data)}</strong>{str(row.data.facilityBookingId) && <small>Booking ID: {str(row.data.facilityBookingId).slice(0,8).toUpperCase()}</small>}</>}
                     <p className={module === 'visitors' ? 'resident-visitor-summary' : undefined}>
                       {module === 'vehicles'
                         ? vehicleDisplayFields(row.data).slice(1).map(([label, value]) => `${label}: ${value || 'Not specified'}`).join(' · ')
@@ -1571,6 +1572,14 @@ function CreateForm({ s, module, onClose }: { s: Session; module: Module; onClos
     </Modal>
   );
 }
+function residentBillTitle(d: Data): string {
+  const charges = Array.isArray(d.chargeLines) ? d.chargeLines as Data[] : [];
+  const facility = charges.find(line => str(line?.label).startsWith('Facility booking:'));
+  if (str(d.facilityBookingId)) return str(facility?.label) || 'Facility booking';
+  if (str(d.additionalBillReason)) return 'Additional bill';
+  const kind = str(d.type).trim();
+  return kind ? kind.charAt(0).toUpperCase() + kind.slice(1).replaceAll('_', ' ') + ' bill' : 'Community bill';
+}
 function RecordDetails({
   s,
   module,
@@ -1660,7 +1669,7 @@ function RecordDetails({
     d.departure == null;
   return (
     <Modal
-      title={module === 'payments' ? 'Payment details' : titleOf(d)}
+      title={module === 'payments' ? 'Payment details' : module === 'billing' ? residentBillTitle(d) : titleOf(d)}
       className={module === 'payments' ? 'payment-details-dialog' : undefined}
       onClose={onClose}
     >
@@ -1674,6 +1683,7 @@ function RecordDetails({
         }
       />}
       {module === 'bookings' && <p>Booking ID: <strong>{row.id.slice(0,8).toUpperCase()}</strong></p>}
+      {module === 'billing' && str(d.facilityBookingId) && <p>Booking ID: <strong>{str(d.facilityBookingId).slice(0,8).toUpperCase()}</strong></p>}
       {(module === 'events' || module === 'notices') && (
         <EventImageGallery
           key={`${s.uid}/${s.community?.id}/${row.id}`}
