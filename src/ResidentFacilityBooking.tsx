@@ -268,14 +268,16 @@ export function ResidentFacilityBooking({
             <small style={{color: '#fff'}}>Booking amount</small>
             <h2 style={{color: '#fff', margin: '4px 0'}}>{Number(b.amountMinor ?? Number(b.price || 0) * 100) === 0 ? 'Free' : `₹${(Number(b.amountMinor ?? Number(b.price || 0) * 100) / 100).toFixed(2).replace(/\.00$/, '')}`}</h2>
           </div>
+          <div className="facility-booking-payment-status">
           <h3>Payment status</h3>
           <p>{facilityStatus(b.paymentStatus === 'paid' ? 'paid' : (b.paymentReport as Data | undefined)?.status === 'rejected' || b.paymentStatus === 'report_rejected' ? 'report_rejected' : (b.paymentReport as Data | undefined)?.status === 'reported' ? 'payment_reported' : expired && b.paymentStatus === 'awaiting_payment' ? 'Not reported' : b.paymentStatus)}</p>
           {((b.paymentReport as Data | undefined)?.status === 'rejected' || b.paymentStatus === 'report_rejected') && Boolean((b.paymentReport as Data | undefined)?.rejectionReason) && (
             <p><strong>Rejection reason</strong><br />{String((b.paymentReport as Data).rejectionReason)}</p>
           )}
-          {expired && <p>Reservation expired. The time slot has been released.</p>}
+          </div>
+          {expired && <div className="facility-booking-reservation-status"><h3>Reservation status</h3>{expiry && <p>Reservation expiry: {facilityDate(expiry)} (local time)</p>}<p>Reservation expired. The time slot has been released. This reservation cannot be restored.</p></div>}
           {!expired && b.paymentStatus === 'payment_reported' && <p>Your slot remains reserved until Admin verification or booking start.</p>}
-          {expiry && b.paymentStatus === 'awaiting_payment' && (expired ? <p>Reservation expiry: {facilityDate(expiry)} (local time)</p> : <PaymentCountdown deadline={expiry} />)}
+          {expiry && !expired && b.paymentStatus === 'awaiting_payment' && <PaymentCountdown deadline={expiry} />}
           {b.paymentStatus === 'paid' && <p>Exceptional refunds: {refund === undefined ? 'Unavailable' : `₹${(refund / 100).toFixed(2)}`}</p>}
         </>
       )}
