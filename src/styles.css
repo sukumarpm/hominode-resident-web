@@ -4855,3 +4855,47 @@ dialog.resident-reschedule-dialog {width:720px;max-width:calc(100vw - 24px);padd
 
 .resident-slot-grid {grid-auto-rows:88px;}
 .resident-slot-grid button {height:88px;padding:14px;border-radius:12px;box-sizing:border-box;}
+
+
+/* Resident facility presentation: compact cards and distinct booking sections. */
+.facilities-bookings-link {
+  padding: 18px 20px;
+  gap: 16px;
+  border: 1px solid #b9cede;
+  border-left: 4px solid #0e4778;
+  background: #f5f9fd;
+  flex-wrap: wrap;
+}
+.facilities-bookings-link .facilities-bookings-icon {
+  display: grid; place-items: center; width: 48px; height: 48px;
+  border-radius: 12px; background: #e3edf7; flex: 0 0 48px;
+}
+.facilities-bookings-copy { flex: 1; min-width: 130px; }
+.facilities-bookings-copy strong { font-size: 18px; }
+.facilities-bookings-link > span.facilities-bookings-cta {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; border-radius: 9px;
+  background: #0e4778; color: #fff; font-size: 13px; font-weight: 700;
+}
+.facility-showcase-card .facility-media-compact,
+.facility-showcase-grid.list-view .facility-showcase-card .facility-media-compact {
+  display: flex; justify-content: space-between; align-items: center;
+  height: auto; min-height: 0; padding: 12px 16px 0;
+  background: transparent;
+}
+.facility-media-compact .facility-status-badge,
+.facility-media-compact .facility-price-badge { position: static; }
+.facility-showcase-grid.list-view .facility-showcase-card.facility-no-photo { grid-template-columns: minmax(0, 1fr); }
+.facility-booking-payment-status, .facility-booking-reservation-status { display: grid; gap: 6px; padding: 12px 0; }
+.facility-booking-reservation-status { border-top: 1px solid #dce3eb; }
+.facility-booking-payment-status h3, .facility-booking-reservation-status h3,
+.facility-refund-summary h3 { margin: 0 0 4px; }
+.facility-booking-payment-status p, .facility-booking-reservation-status p,
+.facility-refund-summary p { margin: 0; overflow-wrap: anywhere; }
+.facility-refund-summary {
+  display: grid; gap: 12px; padding: 14px; margin: 12px 0;
+  border: 1px solid #dce3eb; border-radius: 12px; background: #f8fafc;
+}
+.facility-refund-fields { display: grid; gap: 6px; }
+.facility-refund-guidance { border-top: 1px solid #dce3eb; padding-top: 10px; }
+.facility-refund-actions { display: flex; flex-wrap: wrap; gap: 8px; }
