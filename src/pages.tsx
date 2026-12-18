@@ -64,7 +64,7 @@ export const labels: Record<Module, string> = {
   units: 'Units',
   visitors: 'Visitors',
   complaints: 'Complaints',
-  facilities: 'Facilities',
+  facilities: 'Amenities',
   bookings: 'Bookings',
   billing: 'Bills & Payments',
   payments: 'Payments',
@@ -124,7 +124,7 @@ const details: Record<string, string> = {
   status: 'Status',
   date: 'Date',
   timeSlot: 'Time slot',
-  amenityName: 'Facility',
+  amenityName: 'Amenity',
   numberOfPeople: 'People',
   cancellationReason: 'Cancellation reason',
   location: 'Location',
@@ -394,12 +394,12 @@ function FacilityImage({ data }: { data: Data }) {
         <img
           loading="lazy"
           src={current.url}
-          alt={str(data.name) || 'Facility'}
+          alt={str(data.name) || 'Amenity'}
           onError={() => setFailedUrl(current.url)}
         />
       ) : (
         <div className="facility-image-placeholder">
-          <Icon size={44} aria-label="Facility image unavailable" />
+          <Icon size={44} aria-label="Amenity image unavailable" />
           <span>No photo available</span>
         </div>
       )}
@@ -409,7 +409,7 @@ function FacilityImage({ data }: { data: Data }) {
           <button
             type="button"
             className="facility-carousel-arrow previous"
-            aria-label="Previous facility photo"
+            aria-label="Previous amenity photo"
             onClick={previousPhoto}
           >
             <span aria-hidden="true">‹</span>
@@ -418,19 +418,19 @@ function FacilityImage({ data }: { data: Data }) {
           <button
             type="button"
             className="facility-carousel-arrow next"
-            aria-label="Next facility photo"
+            aria-label="Next amenity photo"
             onClick={nextPhoto}
           >
             <span aria-hidden="true">›</span>
           </button>
 
-          <div className="facility-carousel-dots" aria-label="Facility photo carousel">
+          <div className="facility-carousel-dots" aria-label="Amenity photo carousel">
             {photos.map((photo, index) => (
               <button
                 type="button"
                 key={`${photo.storagePath || photo.url}:${index}`}
                 className={index === safeSelected ? 'active' : ''}
-                aria-label={`Show facility photo ${index + 1}`}
+                aria-label={`Show amenity photo ${index + 1}`}
                 aria-pressed={index === safeSelected}
                 onClick={() => {
                   setSelected(index);
@@ -456,7 +456,7 @@ function FacilityGallery({ data }: { data: Data }) {
   const photos = facilityImages(data);
   const [selected, setSelected] = useState(0);
   const [failedUrl, setFailedUrl] = useState<string>();
-  const facilityName = str(data.name) || 'Facility';
+  const facilityName = str(data.name) || 'Amenity';
 
   useEffect(() => {
     setSelected(0);
@@ -510,7 +510,7 @@ function FacilityGallery({ data }: { data: Data }) {
               type="button"
               key={`${photo.storagePath || photo.url}:${index}`}
               className={index === safeSelected ? 'active' : ''}
-              aria-label={`View facility photo ${index + 1}`}
+              aria-label={`View amenity photo ${index + 1}`}
               aria-pressed={index === safeSelected}
               onClick={() => {
                 setSelected(index);
@@ -546,7 +546,7 @@ function FacilityFields({ data, s }: { data: Data; s: Session }) {
 
   const fields: [string, string][] = [
     ['Name', str(data.name)],
-    ['Facility type', str(data.type)],
+    ['Amenity type', str(data.type)],
     ['Building', str(data.buildingName)],
     ['Location', str(data.location)],
     ['Description', str(data.description)],
@@ -562,7 +562,7 @@ function FacilityFields({ data, s }: { data: Data; s: Session }) {
     ['Booking durations', durations.join(', ')],
     ['Booking rule', str(data.bookingRule) || str(data.bookingType)],
     ['Capacity', capacity],
-    ['Amenities', amenities.join(', ')],
+    ['Features', amenities.join(', ')],
     [
       'Multiple bookings',
       data.allowMultipleBookings === true
@@ -645,8 +645,8 @@ function FacilityCard({ row, s, onOpen }: { row: Row; s: Session; onOpen: () => 
   const data = row.data;
   const price = facilityPrice(data, s);
   const isFree = price === 'Free';
-  const type = str(data.type) || 'Facility';
-  const description = str(data.description) || 'Community facility';
+  const type = str(data.type) || 'Amenity';
+  const description = str(data.description) || 'Community amenity';
   const building = str(data.buildingName) || 'Community-wide';
   const timeSlots = facilityList(data.timeSlots);
   const durations = facilityList(data.bookingDurations);
@@ -665,7 +665,7 @@ function FacilityCard({ row, s, onOpen }: { row: Row; s: Session; onOpen: () => 
         : residentType === 'tenant'
           ? 'Your Tenant / Lease fee'
           : 'Your resident fee'
-      : 'Facility fee';
+      : 'Amenity fee';
 
   return (
     <article className="facility-showcase-card">
@@ -725,7 +725,7 @@ function FacilityCard({ row, s, onOpen }: { row: Row; s: Session; onOpen: () => 
           </div>
           <div className="facility-fee-value">
             <strong>{price}</strong>
-            {isFree && <small>No facility fee</small>}
+            {isFree && <small>No amenity fee</small>}
           </div>
           {!!packages.length && (
             <div className="facility-package-prices">
@@ -883,7 +883,7 @@ function ScopedModule({
     );
 
     const categories: { key: FacilityCategory; label: string }[] = [
-      { key: 'all', label: 'All Facilities' },
+      { key: 'all', label: 'All Amenities' },
       { key: 'indoor', label: 'Indoor' },
       { key: 'outdoor', label: 'Outdoor' },
       { key: 'recreation', label: 'Recreation' },
@@ -894,9 +894,9 @@ function ScopedModule({
         <section className="facilities-hero">
           <div className="facilities-hero-copy">
             <p className="facilities-breadcrumb">
-              Home <span>›</span> Facilities
+              Home <span>›</span> Amenities
             </p>
-            <h1>Facilities</h1>
+            <h1>Amenities</h1>
             <p>Explore the spaces and amenities available within your community.</p>
           </div>
           <div className="facilities-hero-kicker">
@@ -910,7 +910,7 @@ function ScopedModule({
           </Link>
         </section>
 
-        <section className="facilities-controls" aria-label="Facility filters">
+        <section className="facilities-controls" aria-label="Amenity filters">
           <div className="facility-category-tabs">
             {categories.map(({ key, label }) => (
               <button
@@ -941,8 +941,8 @@ function ScopedModule({
             <label className="facility-search">
               <Search size={18} />
               <input
-                aria-label="Search facilities"
-                placeholder="Search facilities..."
+                aria-label="Search amenities"
+                placeholder="Search amenities..."
                 value={search}
                 onChange={(event) => {
                   setSearch(event.target.value);
@@ -952,9 +952,9 @@ function ScopedModule({
             </label>
 
             <label className="facility-sort">
-              <span className="sr-only">Sort facilities</span>
+              <span className="sr-only">Sort amenities</span>
               <select
-                aria-label="Sort facilities"
+                aria-label="Sort amenities"
                 value={facilitySort}
                 onChange={(event) => {
                   setFacilitySort(event.target.value as FacilitySort);
@@ -966,7 +966,7 @@ function ScopedModule({
               </select>
             </label>
 
-            <div className="facility-view-toggle" aria-label="Facility view">
+            <div className="facility-view-toggle" aria-label="Amenity view">
               <button
                 type="button"
                 aria-label="Grid view"
@@ -999,11 +999,11 @@ function ScopedModule({
 
           <div className="facility-total">
             <strong>{resource.loading ? '…' : resource.error ? '—' : resource.rows.length}</strong>{' '}
-            Total facilities
+            Total amenities
           </div>
         </section>
 
-        <State resource={resource} empty="No facilities to display yet.">
+        <State resource={resource} empty="No amenities to display yet.">
           {!facilityRows.length ? (
             <p className="empty-state">No matches. Try another search or status.</p>
           ) : (

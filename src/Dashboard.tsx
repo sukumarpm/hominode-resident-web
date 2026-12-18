@@ -91,7 +91,7 @@ function QuickActions({ base, resident }: { base: string; resident: boolean }) {
         ['My Bookings', 'bookings', CalendarDays],
         ['Raise Request', 'requests?create=1', Wrench],
         ['File Complaint', 'complaints?create=1', TriangleAlert],
-        ['View Facilities', 'facilities', Building2],
+        ['View Amenities', 'facilities', Building2],
         ['My Payments', 'bills', WalletCards],
       ]
     : [
@@ -300,12 +300,12 @@ function AdminDashboard({ s }: { s: Session }) {
               <Metric label="Bookings" value={count(bookings)} icon={CalendarDays} tone="rose" />
             </div>
           </Card>
-          <Card title="Facility Reservations" link="/bookings">
+          <Card title="Amenity Reservations" link="/bookings">
             <RecordList
               resource={bookings}
               base="/"
               module="bookings"
-              empty="No facility reservations yet."
+              empty="No amenity reservations yet."
             />
           </Card>
         </div>
@@ -425,7 +425,7 @@ function ResidentDashboard({ s }: { s: Session }) {
           <Card title="My Bookings" link={base + 'bookings'}>
             <State
               resource={bookings}
-              empty="Your next community experience awaits. Explore available facilities."
+              empty="Your next community experience awaits. Explore available amenities."
             >
               <div className="booking-cards">
                 {bookings.rows.slice(0, 4).map((r) => (
@@ -444,7 +444,7 @@ function ResidentDashboard({ s }: { s: Session }) {
               </div>
             </State>
             <Link className="text-button" to={base + 'facilities'}>
-              Explore facilities <ArrowRight size={15} />
+              Explore amenities <ArrowRight size={15} />
             </Link>
           </Card>
           <Card title="Recent Visitors" link={base + 'visitors'}>

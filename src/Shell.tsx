@@ -144,7 +144,7 @@ function AuthenticatedShell({
               onChange={(e) => setSearch(e.target.value)}
               placeholder={
                 resident
-                  ? 'Find visitors, facilities, notices…'
+                  ? 'Find visitors, amenities, notices…'
                   : 'Find residents, visitors, reports…'
               }
               onKeyDown={(e) => {

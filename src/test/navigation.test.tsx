@@ -84,7 +84,7 @@ describe('protected nested routes', () => {
   });
   it('uses localized module empty states', async () => {
     mount(path('facilities'));
-    expect(await screen.findByText('No facilities to display yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No amenities to display yet.')).toBeInTheDocument();
     expect(screen.getByTestId('app-shell')).toBeInTheDocument();
   });
   it('signs out through the session lifecycle', async () => {

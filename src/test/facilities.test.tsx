@@ -83,7 +83,7 @@ const facility = (data: Data = {}): Data => ({
   ...data,
 });
 
-it('exposes only explicitly available facilities in cards, counts, search and deep links', () => {
+it('exposes only explicitly available amenities in cards, counts, search and deep links', () => {
   mount('facilities', '?record=1');
   emit([
     facility(),
@@ -95,25 +95,25 @@ it('exposes only explicitly available facilities in cards, counts, search and de
   expect(screen.queryByText('Closed gym')).not.toBeInTheDocument();
   expect(screen.queryByText('Legacy hall')).not.toBeInTheDocument();
   expect(screen.queryByText('Malformed flag')).not.toBeInTheDocument();
-  expect(screen.getByText(/Total facilities/)).toHaveTextContent('1 Total facilities');
+  expect(screen.getByText(/Total amenities/)).toHaveTextContent('1 Total amenities');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(
     screen.getByText('This record is no longer available in your community.'),
   ).toBeInTheDocument();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Search facilities' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search amenities' }), {
     target: { value: 'Closed gym' },
   });
   expect(screen.getByText('No matches. Try another search or status.')).toBeInTheDocument();
 });
 
-it('shows an empty state for legacy or unavailable facilities and removes an open detail when disabled', () => {
+it('shows an empty state for legacy or unavailable amenities and removes an open detail when disabled', () => {
   mount('facilities', '?record=0');
   emit([facility()]);
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   emit([facility({ isAvailable: false }), { communityId: 'community-1', name: 'Legacy' }]);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(screen.getByText('No facilities to display yet.')).toBeInTheDocument();
-  expect(screen.getByText(/Total facilities/)).toHaveTextContent('0 Total facilities');
+  expect(screen.getByText('No amenities to display yet.')).toBeInTheDocument();
+  expect(screen.getByText(/Total amenities/)).toHaveTextContent('0 Total amenities');
 });
 
 it('renders canonical details and Free even when a price exists', () => {
@@ -285,7 +285,7 @@ it.each([undefined, null, {}, '', 'bad', Infinity, NaN, -1, true])(
       }),
     ]);
     expect(within(screen.getByRole('dialog')).getByText('Price unavailable')).toBeInTheDocument();
-    expect(screen.getByLabelText('Facility image unavailable')).toBeInTheDocument();
+    expect(screen.getByLabelText('Amenity image unavailable')).toBeInTheDocument();
   },
 );
 
@@ -298,7 +298,7 @@ it.each([
   const { container } = mount();
   emit([facility({ imageUrl })]);
   expect(container.querySelector('img')).toBeNull();
-  expect(screen.getByLabelText('Facility image unavailable')).toBeInTheDocument();
+  expect(screen.getByLabelText('Amenity image unavailable')).toBeInTheDocument();
 });
 
 it('renders HTTPS images and falls back when loading fails', () => {
@@ -308,7 +308,7 @@ it('renders HTTPS images and falls back when loading fails', () => {
   expect(image).toHaveAttribute('src', 'https://example.com/pool.jpg');
   fireEvent.error(image);
   expect(container.querySelector('img')).toBeNull();
-  expect(screen.getByLabelText('Facility image unavailable')).toBeInTheDocument();
+  expect(screen.getByLabelText('Amenity image unavailable')).toBeInTheDocument();
 });
 
 it('retains the amenities community query and rejects foreign-community results', () => {
@@ -337,13 +337,13 @@ it.each([
   ['missing resident type', residentSession()],
   ['invalid resident type', residentSession('guest')],
   ['mismatched resident declarations', residentSession('owner', 'tenant')],
-])('does not subscribe facilities for %s', (_label, session) => {
+])('does not subscribe amenities for %s', (_label, session) => {
   mount('facilities', '', session);
   expect(onSnapshot).not.toHaveBeenCalled();
 });
 
 it.each(['confirmed', 'cancelled', 'completed'])(
-  'preserves %s booking history independently of facility availability',
+  'preserves %s booking history independently of amenity availability',
   (status) => {
     mount('bookings', '?record=0');
     expect(query).toHaveBeenCalledWith(
